@@ -85,6 +85,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(2px)}
 .qcard{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:min(1040px,100%);max-height:100%;overflow:auto;padding:16px 18px}
 .q-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:1.15rem}
+.q-id{margin-left:auto;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;user-select:all;white-space:nowrap}
 .q-tag{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent);border-radius:6px;padding:3px 8px}
 .q-body{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px}
 .q-left p{margin:0 0 8px}
@@ -147,22 +148,79 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .sketch .axis{stroke:var(--ink);stroke-width:2}
 .sketch .vt{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round}
 @media (max-width:760px){.q-body{grid-template-columns:1fr}}
+/* start screen */
+.menu{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);overflow:auto}
+.menu .box{max-width:900px;width:100%}
+.menu h2{font-size:2rem;margin:0}
+.menu p{color:var(--muted);margin:6px 0 0;font-size:1.1rem}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}
+.card{text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;display:flex;flex-direction:column;gap:8px}
+.card:hover,.card:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.card b{font-size:1.35rem;color:var(--accent)}
+.card span{color:var(--muted)}
+.card small{color:var(--muted);font-size:.85rem;margin-top:auto}
+.modebtn{font:inherit;font-size:.85rem;font-weight:700;color:var(--accent);background:transparent;border:1.5px solid var(--accent);border-radius:8px;padding:4px 10px;cursor:pointer}
+.score b{font-size:1.6rem}
+/* practice */
+.practice{flex:1;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px}
+.practice .seg{grid-template-columns:repeat(6,auto);max-width:100%}
+.practice .seg button{padding:8px 12px}
+.pid{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pid input{font:inherit;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:210px;text-transform:uppercase}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;width:min(720px,100%)}
+body.mode-practice .stage>.floorwrap,body.mode-practice .bar{display:none}
+body:not(.mode-practice) .practice{display:none}
+/* end of match */
+.end h2{margin:0 0 4px;font-size:1.8rem}
+.end .big{font-size:2.6rem;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.end table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.98rem}
+.end td{padding:5px 8px;border-bottom:1px solid var(--line)}
+.end td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.end .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
 @media (max-width:1000px){
   html,body{height:auto}
   .app{height:auto}
   .floorwrap{flex:none}
   .bar{grid-template-columns:1fr 1fr}
+  .cards,.tally{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
 <body>
+<div class="menu" id="menu" hidden>
+  <div class="box">
+    <h2>Sling Siege</h2>
+    <p>Exam review for the unbalanced force (UbFPM) and central net force (CnFPM) particle models. How do you want to play?</p>
+    <div class="cards">
+      <button class="card" data-mode="play"><b>Play</b><span>Battle the computer’s tank. Before every shot you answer a physics question: right on the first try and you get to aim your release point; right on the second try and you have to time your release; wrong twice and the sling spins faster.</span><small>6 turns each · about 10 minutes · scored</small></button>
+      <button class="card" data-mode="practice"><b>Practice</b><span>Just the questions, one after another: which way ΣF, a and v point, picking the right FBD or VAD, v–t graphs, and solving with ΣF = ma. Pick a type to work on.</span><small>No battle · nothing recorded</small></button>
+    </div>
+  </div>
+</div>
+
+<div class="qwrap" id="endwrap" hidden><div class="qcard end" id="endcard" role="dialog" aria-modal="true" aria-label="Match over"></div></div>
+
 <div class="app">
   <section class="stage">
     <div class="head">
       <h1>Sling Siege</h1>
       <div class="caption" id="caption" aria-live="polite"></div>
+      <button class="modebtn" id="changeMode">Change mode</button>
     </div>
     <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="Your sling tank on the left and the computer's tank on the right, across hilly ground. A sling cam at the top left shows your sling up close."></canvas></div>
+    <div class="practice" id="practice">
+      <div class="seg" id="pType" role="group" aria-label="Question type">
+        <button data-t="any" aria-pressed="true">Any type</button><button data-t="dir" aria-pressed="false">Which way?</button><button data-t="fbd" aria-pressed="false">Pick the FBD</button><button data-t="vad" aria-pressed="false">Pick the VAD</button><button data-t="graph" aria-pressed="false">v–t graph</button><button data-t="solve" aria-pressed="false">Solve it</button>
+      </div>
+      <button class="btn big" id="pNext">Next question</button>
+      <div class="row pid"><label for="pId" class="hint">Go to a question ID</label><input id="pId" placeholder="e.g. FBD-LIFT-48213" autocomplete="off" spellcheck="false"><button class="btn ghost" id="pGo">Open</button><span class="hint" id="pIdMsg"></span></div>
+      <div class="tally">
+        <div class="tile"><b id="pN">0</b><span>questions</span></div>
+        <div class="tile"><b id="pFirst">0</b><span>right first try</span></div>
+        <div class="tile"><b id="pSecond">0</b><span>right second try</span></div>
+        <div class="tile"><b id="pModel">0 / 0</b><span>model choices right</span></div>
+      </div>
+    </div>
   </section>
 
   <section class="bar">
@@ -181,21 +239,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 
     <div class="tile wide"><b id="lastOut">–</b><span>last shot</span></div>
 
-    <!-- Phase 1 only: until the questions decide how each shot is fired -->
-    <div class="group test">
-      <div class="label">Test: how you fire</div>
-      <div class="seg" id="modeSeg">
-        <button data-m="aim" aria-pressed="true">Aim</button>
-        <button data-m="time" aria-pressed="false">Timing</button>
-        <button data-m="fast" aria-pressed="false">Fast timing</button>
-      </div>
-      <div class="hint">Later: right 1st try = Aim, right 2nd try = Timing (8× slow motion), wrong twice = Fast timing (4×).</div>
-      <div class="label">Test: questions</div>
-      <div class="row">
-        <select id="qType" aria-label="Question type"><option value="any">Any type</option><option value="dir">Which way?</option><option value="fbd">Pick the FBD</option><option value="vad">Pick the VAD</option><option value="graph">v–t graph</option><option value="solve">Solve it</option></select>
-        <button class="btn" id="tryQ">Try one</button>
-      </div>
-    </div>
+    <div class="tile score"><b id="scoreOut">0</b><span id="scoreSub">score</span></div>
 
     <div class="group">
       <button class="btn ghost" id="newMatch">New match</button>
@@ -220,11 +264,17 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   'use strict';
   var g=10;
   var $=function(id){return document.getElementById(id);};
+  /* Question IDs: every question is built from a seeded random source (mulberry32), so an ID such as FBD-LIFT-48213
+     (type - scenario - seed) rebuilds exactly the same question: same numbers, same options in the same order.
+     Only type and seed are needed to rebuild it; the scenario code is there so a person can tell what it is.
+     An ID stays the same question only as long as the generator code for it is unchanged. */
+  var seedState=1;
+  function R(){seedState=seedState+0x6D2B79F5|0;var t=Math.imul(seedState^seedState>>>15,1|seedState);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;}
 
   /* ---------- small helpers ---------- */
-  function rnd(a,b,step){var n=Math.round((a+Math.random()*(b-a))/step)*step;return +n.toFixed(4);}
-  function pick(a){return a[Math.floor(Math.random()*a.length)];}
-  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function rnd(a,b,step){var n=Math.round((a+R()*(b-a))/step)*step;return +n.toFixed(4);}
+  function pick(a){return a[Math.floor(R()*a.length)];}
+  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(R()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
   function num(x){return (+x.toFixed(4)).toString();}                       // a given value as typed
   function ans(x){var a=Math.abs(x);return a>=1000?x.toFixed(0):a>=1?x.toFixed(1):x.toFixed(2);}  // a result (to the tenth)
   function r1(n){return (Math.round(n*10)/10).toString();}
@@ -419,7 +469,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   }
   function elevSk(dirWords,speedWords){
     return sk('<line class="road" x1="50" y1="10" x2="50" y2="190"/><line class="road" x1="150" y1="10" x2="150" y2="190"/>'+
-      '<line class="rope" x1="100" y1="0" x2="100" y2="70"/><rect class="obj" x="62" y="70" width="76" height="90" rx="4"/>'+words('A',100,120)+
+      '<line class="rope" x1="100" y1="0" x2="100" y2="70"/><rect class="obj" x="62" y="70" width="76" height="90" rx="4"/>'+words('L',100,120)+
       words(dirWords,238,88,'middle',15)+words(speedWords,238,108,'middle',15)+words('C = cable',238,134,'middle',12));
   }
   function rampSk(th,moveWords){
@@ -436,7 +486,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
      Each returns {model:'U'|'C', title, text, key, sketch, forces:[{sub,d,mag}], v (unit, or null when it points into/out of the page),
      dirs (which of 'F','a','v' a directions question may ask), surface (deg, for the FBD's dashed line), solve, noVAD, noFBD} */
   function slingS(top){
-    var m=rnd(0.2,0.8,0.1),r=rnd(0.8,1.5,0.1),ccw=Math.random()<0.5,v;
+    var m=rnd(0.2,0.8,0.1),r=rnd(0.8,1.5,0.1),ccw=R()<0.5,v;
     v=top?rnd(Math.ceil(Math.sqrt(g*r)*1.3*2)/2,Math.ceil(Math.sqrt(g*r)*1.3*2)/2+4,0.5):rnd(4,9,0.5);
     var Fg=m*g,Fc=m*v*v/r,FT=top?Fc-Fg:Fc+Fg,where=top?'top':'bottom';
     var vdir=top?(ccw?[-1,0]:[1,0]):(ccw?[1,0]:[-1,0]);
@@ -451,7 +501,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
       F('TSR')+' = <i>m</i> <i>v</i>²/<i>r</i> + <i>m g</i>',
       F('TSR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m) + ('+num(m)+' kg)(10 N/kg)',
       F('TSR')+' = <b>'+ans(FT)+' N</b>'];
-    return {model:'C',title:'Stone on a sling ('+where+')',
+    return {code:top?'SLTOP':'SLBOT',model:'C',title:'Stone on a sling ('+where+')',
       text:'A stone ('+num(m)+' kg) on a rope is swung in a vertical circle of radius '+num(r)+' m at a steady '+num(v)+' m/s. Look at the moment it is at the <b>'+where+'</b> of the circle.',
       key:'S = stone, R = rope, E = Earth',sketch:slingSk(top,ccw),obj:'stone',
       forces:[{sub:'gSE',d:[0,-1],mag:Fg},{sub:'TSR',d:top?[0,-1]:[0,1],mag:FT}],v:vdir,dirs:['F','a','v'],surface:null,
@@ -459,9 +509,9 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
         hint:top?'At the top both forces point down, toward the center. Together they make Σ<i>F</i> = <i>m v</i>²/<i>r</i>.':'At the bottom Σ<i>F</i> points up, toward the center, so '+F('TSR')+' must be bigger than '+F('gSE')+'.'}};
   }
   function crestS(){
-    var m=rnd(800,1600,100),r=rnd(20,60,5),v=rnd(Math.ceil(0.45*Math.sqrt(g*r)),Math.floor(0.85*Math.sqrt(g*r)),1),right=Math.random()<0.5;
+    var m=rnd(800,1600,100),r=rnd(20,60,5),v=rnd(Math.ceil(0.45*Math.sqrt(g*r)),Math.floor(0.85*Math.sqrt(g*r)),1),right=R()<0.5;
     var Fg=m*g,FN=Fg-m*v*v/r;
-    return {model:'C',title:'Car over a hill',
+    return {code:'HILL',model:'C',title:'Car over a hill',
       text:'A car ('+num(m)+' kg) drives over the top of a rounded hill at a steady '+num(v)+' m/s. The top of the hill is part of a circle of radius '+num(r)+' m.',
       key:'C = car, R = road, E = Earth',sketch:crestSk(right),obj:'car',
       forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[0,1],mag:FN}],v:right?[1,0]:[-1,0],dirs:['F','a','v'],surface:0,
@@ -474,10 +524,10 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
         hint:'At the top of the hill Σ<i>F</i> points down, toward the center, so '+F('NCR')+' is smaller than '+F('gCE')+'.'}};
   }
   function turnS(){
-    var m=rnd(900,1500,100),r=rnd(25,80,5),v,left=Math.random()<0.5;
+    var m=rnd(900,1500,100),r=rnd(25,80,5),v,left=R()<0.5;
     do{v=rnd(8,18,1);}while(v*v/r>7);
     var Fg=m*g,Ff=m*v*v/r,c=left?[-1,0]:[1,0];
-    return {model:'C',title:'Car on a flat curve',
+    return {code:'CURVE',model:'C',title:'Car on a flat curve',
       text:'A car ('+num(m)+' kg) drives around a flat curve of radius '+num(r)+' m at a steady '+num(v)+' m/s. You see it from behind; the center of the curve is to the '+(left?'left':'right')+'.',
       key:'C = car, R = road, E = Earth',sketch:turnSk(left),obj:'car',
       forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[0,1],mag:Fg},{sub:'fCR',d:c,mag:Ff}],v:null,dirs:['F','a'],surface:0,
@@ -489,9 +539,9 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
         hint:F('gCE')+' and '+F('NCR')+' cancel. The only force toward the center is friction, so it is Σ<i>F</i>.'}};
   }
   function conicalS(){
-    var m=rnd(0.1,0.3,0.05),th=rnd(25,55,5),left=Math.random()<0.5,s=left?-1:1;
+    var m=rnd(0.1,0.3,0.05),th=rnd(25,55,5),left=R()<0.5,s=left?-1:1;
     var Fg=m*g,FT=Fg/Math.cos(th*D2);
-    return {model:'C',title:'Flying pig',
+    return {code:'PIG',model:'C',title:'Flying pig',
       text:'A toy pig ('+num(m)+' kg) flies at a steady speed in a horizontal circle on a string. The string makes '+th+'° with the vertical. You look along the pig’s path; the center of the circle is to the '+(left?'left':'right')+'.',
       key:'P = pig, S = string, E = Earth',sketch:conicalSk(th,left),obj:'pig',
       forces:[{sub:'gPE',d:[0,-1],mag:Fg},{sub:'TPS',d:[s*Math.sin(th*D2),Math.cos(th*D2)],mag:FT}],v:null,dirs:['F','a'],surface:null,
@@ -504,26 +554,26 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
         hint:'Draw the VAD: '+F('gPE')+' straight down, then '+F('TPS')+'. Σ<i>F</i> is horizontal, so '+F('gPE')+' is the side adjacent to the '+th+'° angle.'}};
   }
   function orbitS(sat){
-    var pos=Math.floor(Math.random()*8),ccw=Math.random()<0.5,a=pos*45*D2,c=[-Math.cos(a),-Math.sin(a)];
+    var pos=Math.floor(R()*8),ccw=R()<0.5,a=pos*45*D2,c=[-Math.cos(a),-Math.sin(a)];
     var v=ccw?[-Math.sin(a),Math.cos(a)]:[Math.sin(a),-Math.cos(a)];
     if(sat){
       var m=rnd(500,2000,100);
-      return {model:'C',title:'Satellite in orbit',
+      return {code:'SAT',model:'C',title:'Satellite in orbit',
         text:'A satellite moves at a steady speed in a circular orbit around Earth. The picture is seen from above.',
         key:'S = satellite, E = Earth',sketch:orbitSk(pos,ccw,true),obj:'satellite',
         forces:[{sub:'gSE',d:c,mag:m*8}],v:v,dirs:['F','a','v'],surface:null,solve:null,noVAD:true};
     }
-    return {model:'C',title:'Puck on a string',
+    return {code:'PUCKC',model:'C',title:'Puck on a string',
       text:'A puck on a string slides in a circle at a steady speed on frictionless ice. The picture is seen from above.',
       key:'P = puck, S = string',sketch:orbitSk(pos,ccw,false),obj:'puck',
       forces:[{sub:'TPS',d:c,mag:5}],v:v,dirs:['F','a','v'],surface:null,solve:null,noVAD:true,noFBD:true};
   }
   function boxS(){
-    var m=rnd(5,20,1),mu=rnd(0.2,0.5,0.05),a=rnd(0.5,2.5,0.5),speed=Math.random()<0.6;
+    var m=rnd(5,20,1),mu=rnd(0.2,0.5,0.05),a=rnd(0.5,2.5,0.5),speed=R()<0.6;
     var Fg=m*g,Ff=mu*Fg,FT=speed?Ff+m*a:Ff-m*a;
     if(FT<0.3*Ff){a=0.5;FT=Ff-m*a;}
     var acc=(FT-Ff)/m;
-    return {model:'U',title:'Pulling a box',
+    return {code:'BOX',model:'U',title:'Pulling a box',
       text:'You pull a box ('+num(m)+' kg) to the right across the floor with a horizontal rope. The rope pulls with '+ans(FT)+' N, and μ<sub>k</sub> = '+num(mu)+' N/N. The box is moving to the right and <b>'+(acc>0?'speeding up':'slowing down')+'</b>.',
       key:'B = box, G = floor, R = rope, E = Earth',sketch:boxSk(acc>0?'moving right, speeding up':'moving right, slowing down'),obj:'box',
       forces:[{sub:'gBE',d:[0,-1],mag:Fg},{sub:'NBG',d:[0,1],mag:Fg},{sub:'TBR',d:[1,0],mag:FT},{sub:'fBG',d:[-1,0],mag:Ff}],v:[1,0],dirs:['F','a','v'],surface:0,
@@ -537,8 +587,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
         hint:F('fBG')+' = μ<sub>k</sub> '+F('NBG')+', and '+F('NBG')+' = '+F('gBE')+' because the vertical forces balance.'}};
   }
   function puckS(){
-    var m=rnd(0.15,0.2,0.01),mu=rnd(0.05,0.2,0.01),right=Math.random()<0.5,Fg=m*g,Ff=mu*Fg;
-    return {model:'U',title:'Sliding puck',
+    var m=rnd(0.15,0.2,0.01),mu=rnd(0.05,0.2,0.01),right=R()<0.5,Fg=m*g,Ff=mu*Fg;
+    return {code:'PUCK',model:'U',title:'Sliding puck',
       text:'A hockey puck ('+num(m)+' kg) slides to the '+(right?'right':'left')+' across the ice, <b>slowing down</b>. Nothing pushes it now. μ<sub>k</sub> = '+num(mu)+' N/N.',
       key:'P = puck, G = ice, E = Earth',sketch:puckSk(right?'moving right, slowing down':'moving left, slowing down'),obj:'puck',
       forces:[{sub:'gPE',d:[0,-1],mag:Fg},{sub:'NPG',d:[0,1],mag:Fg},{sub:'fPG',d:right?[-1,0]:[1,0],mag:Ff}],v:right?[1,0]:[-1,0],dirs:['F','a','v'],surface:0,
@@ -551,23 +601,23 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
         hint:'The only unbalanced force is friction, '+F('fPG')+' = μ<sub>k</sub> <i>m g</i>.'}};
   }
   function elevS(){
-    var m=rnd(400,1200,50),a=rnd(1.5,3,0.5),up=Math.random()<0.5,speed=Math.random()<0.5;
+    var m=rnd(400,1200,50),a=rnd(1.5,3,0.5),up=R()<0.5,speed=R()<0.5;
     var sgn=(up===speed)?1:-1,Fg=m*g,FT=m*(g+sgn*a);   // ΣF up when (up and speeding) or (down and slowing)
-    return {model:'U',title:'Elevator',
+    return {code:'LIFT',model:'U',title:'Elevator',
       text:'An elevator ('+num(m)+' kg) is moving <b>'+(up?'up':'down')+'</b> and <b>'+(speed?'speeding up':'slowing down')+'</b> at '+num(a)+' m/s². A cable holds it.',
-      key:'A = elevator, C = cable, E = Earth',sketch:elevSk(up?'moving up,':'moving down,',speed?'speeding up':'slowing down'),obj:'elevator',
-      forces:[{sub:'gAE',d:[0,-1],mag:Fg},{sub:'TAC',d:[0,1],mag:FT}],v:up?[0,1]:[0,-1],dirs:['F','a','v'],surface:null,
-      solve:{ask:F('TAC'),unit:'N',val:FT,steps:[
+      key:'L = lift (elevator), C = cable, E = Earth',sketch:elevSk(up?'moving up,':'moving down,',speed?'speeding up':'slowing down'),obj:'elevator',
+      forces:[{sub:'gLE',d:[0,-1],mag:Fg},{sub:'TLC',d:[0,1],mag:FT}],v:up?[0,1]:[0,-1],dirs:['F','a','v'],surface:null,
+      solve:{ask:F('TLC'),unit:'N',val:FT,steps:[
         SF+' = <i>ma</i>',
-        (sgn>0?'Σ<i>F</i> points up (':'Σ<i>F</i> points down (')+(speed?'the same way as <i>v</i>':'opposite to <i>v</i>')+'). Up is positive: '+F('TAC')+' − '+F('gAE')+' = <i>m</i>('+(sgn>0?'+':'−')+'<i>a</i>)',
-        F('TAC')+' = <i>m g</i> '+(sgn>0?'+':'−')+' <i>m a</i>',
-        F('TAC')+' = ('+num(m)+' kg)(10 N/kg) '+(sgn>0?'+':'−')+' ('+num(m)+' kg)('+num(a)+' m/s²)',
-        F('TAC')+' = <b>'+ans(FT)+' N</b>'],
+        (sgn>0?'Σ<i>F</i> points up (':'Σ<i>F</i> points down (')+(speed?'the same way as <i>v</i>':'opposite to <i>v</i>')+'). Up is positive: '+F('TLC')+' − '+F('gLE')+' = <i>m</i>('+(sgn>0?'+':'−')+'<i>a</i>)',
+        F('TLC')+' = <i>m g</i> '+(sgn>0?'+':'−')+' <i>m a</i>',
+        F('TLC')+' = ('+num(m)+' kg)(10 N/kg) '+(sgn>0?'+':'−')+' ('+num(m)+' kg)('+num(a)+' m/s²)',
+        F('TLC')+' = <b>'+ans(FT)+' N</b>'],
         hint:'First decide which way Σ<i>F</i> points: the same way as <i>v</i> when speeding up, opposite when slowing down.'}};
   }
   function rampS(){
-    var m=rnd(1,5,0.5),th=rnd(15,40,5),up=Math.random()<0.5,Fg=m*g,a=g*Math.sin(th*D2),t=th*D2;
-    return {model:'U',title:'Cart on a ramp',
+    var m=rnd(1,5,0.5),th=rnd(15,40,5),up=R()<0.5,Fg=m*g,a=g*Math.sin(th*D2),t=th*D2;
+    return {code:'RAMP',model:'U',title:'Cart on a ramp',
       text:'A cart ('+num(m)+' kg) is rolling <b>'+(up?'up':'down')+'</b> a frictionless ramp that makes '+th+'° with the horizontal ('+(up?'slowing down':'speeding up')+').',
       key:'C = cart, R = ramp, E = Earth',sketch:rampSk(th,up?'rolling up the ramp, slowing down':'rolling down the ramp, speeding up'),obj:'cart',
       forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[-Math.sin(t),Math.cos(t)],mag:Fg*Math.cos(t)}],v:up?[Math.cos(t),Math.sin(t)]:[-Math.cos(t),-Math.sin(t)],dirs:[],surface:th,
@@ -728,16 +778,27 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   }
   var TYPES={fbd:fbdQ,vad:vadQ,dir:dirQ,solve:solveQ,graph:graphQ};
   var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
+  var TCODE={dir:'DIR',fbd:'FBD',vad:'VAD',graph:'VT',solve:'SOLVE'};
 
   /* ---------- the card ---------- */
   var q=null,res=null,done=null;
   function el(h){var d=document.createElement('div');d.innerHTML=h;return d.firstElementChild;}
-  function open(type,onDone){
-    if(!type||type==='any') type=pick(Object.keys(TYPES));
-    q=TYPES[type]();res={type:type,model:null,tries:null};done=onDone;
+  // parse an ID like "FBD-LIFT-48213" (any case, spaces ignored) -> {type, seed}, or null
+  function parseId(id){
+    var m=String(id||'').toUpperCase().replace(/\s+/g,'').match(/^([A-Z]+)-([A-Z]+)-(\d{1,9})$/);if(!m) return null;
+    var type=Object.keys(TCODE).filter(function(k){return TCODE[k]===m[1];})[0];
+    return type?{type:type,seed:+m[3]}:null;
+  }
+  function open(type,onDone,seed){
+    if(!type||type==='any') type=Object.keys(TYPES)[Math.floor(Math.random()*5)];
+    seed=seed||10000+Math.floor(Math.random()*90000);
+    seedState=seed;
+    q=TYPES[type]();q.id=TCODE[type]+'-'+(q.sc?q.sc.code:'CART')+'-'+seed;
+    res={type:type,id:q.id,model:null,tries:null};done=onDone;
     var box=$('qcard');
     box.innerHTML=
-      '<div class="q-head"><span class="q-tag">'+TNAMES[type]+'</span><b>'+(q.sc?q.sc.title:q.title)+'</b></div>'+
+      '<div class="q-head"><span class="q-tag">'+TNAMES[type]+'</span><b>'+(q.sc?q.sc.title:q.title)+'</b>'+
+        '<span class="q-id" title="Question ID: tell your teacher this if something looks wrong">ID '+q.id+'</span></div>'+
       '<div class="q-body"><div class="q-left">'+q.left+'</div><div class="q-right">'+
         '<div class="q-step" id="qModel"><div class="label">Step 1 · Which model?</div>'+
           '<div class="q-models"><button class="btn ghost" data-m="U"><b>UbFPM</b><span>changing speed</span></button>'+
@@ -857,7 +918,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
     var html='<div class="sol">'+q.steps.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div>';
     $('qSol').innerHTML=open?html:'<details><summary>Show the worked solution</summary>'+html+'</details>';
   }
-  window.SSQ={open:open,types:TNAMES};
+  function openId(id,onDone){var p=parseId(id);if(!p) return false;open(p.type,onDone,p.seed);return true;}
+  window.SSQ={open:open,openId:openId,parseId:parseId,types:TNAMES};
 })();
 </script>
 
@@ -883,6 +945,23 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   var DEG=Math.PI/180;
 
   var tanks,turnNo,phase,shooter,proj,boom,cpu,shotMode='aim',vSet=18,marker=-45*DEG,last='–',over=null,trails=[[],[]];
+  var mode=null,matchId=0,bag=[],stats;
+  /* Scoring (Play): model choice right +1, question right first try +3, second try +1, each hit on the computer +5, win +10.
+     How you fire comes from the question: first try = Aim, second try = Timing (8x), wrong twice = Fast timing (4x). */
+  var PTS={model:1,first:3,second:1,hit:5,win:10};
+  var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
+  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,win:0,byType:b};}
+  // question types come from a shuffled bag, so a match covers every type before any repeats
+  function nextType(){
+    if(!bag.length){bag=Object.keys(TNAMES);for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=bag[i];bag[i]=bag[j];bag[j]=t;}}
+    return bag.pop();
+  }
+  function record(st,r){
+    st.n++;if(r.model){st.model++;st.score+=PTS.model;}
+    if(r.tries===1){st.first++;st.score+=PTS.first;} else if(r.tries===2){st.second++;st.score+=PTS.second;}
+    (st.ids=st.ids||[]).push(r.id);
+    var b=st.byType[r.type];b.n++;if(r.tries===1)b.first++;else if(r.tries===2)b.second++;
+  }
   var col={};
 
   function rand(a,b){return a+Math.random()*(b-a);}
@@ -919,6 +998,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
       {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
     ];
     trails=[[],[]];over=null;proj=null;boom=null;last='–';turnNo=0;
+    stats=newStats();bag=[];matchId++;$('endwrap').hidden=true;
     startPlayer();
   }
   function pivot(t){return {x:t.x,y:t.y+TH+POST};}
@@ -952,16 +1032,31 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   }
 
   /* ---------- turns ---------- */
+  // a player turn starts with a question; its result decides how this shot is fired
   function startPlayer(){
-    turnNo++;shooter=0;phase='aim';tanks[0].phi=-90*DEG;
-    say(shotMode==='aim'?'Your turn. Drag the release point on the sling cam, set the speed, then Fire.'
-      :'Your turn. Set the speed, then press Release (or Space) at the right moment.');
+    turnNo++;shooter=0;phase='question';tanks[0].phi=-90*DEG;
+    say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.');
     sync();
+    var id=matchId;
+    setTimeout(function(){
+      if(id!==matchId||mode!=='play'||phase!=='question') return;
+      window.SSQ.open(nextType(),function(r){
+        if(id!==matchId) return;
+        record(stats,r);
+        shotMode=r.tries===1?'aim':r.tries===2?'time':'fast';
+        phase='aim';
+        say(r.tries===1?'Right on the first try: you get to aim! Drag the red R on the sling cam, set the speed, then Fire.'
+          :r.tries===2?'Right on the second try: time your release. Set the speed, then press Release (or Space) at the right moment.'
+          :'Wrong twice: fast timing (only 4× slow motion). Set the speed and let go at the right moment!');
+        sync();
+      });
+    },600);
   }
   function fire(){
     if(over){newMatch();return;}
+    if(mode!=='play') return;
     if(shooter!==0||phase!=='aim') return;
-    if(shotMode==='aim'){phase='armed';say('Releasing when the stone reaches your release point…');}
+    if(shotMode==='aim'){phase='armed';say('Releasing when the cow reaches your release point…');}
     else release(tanks[0],vSet);
     sync();
   }
@@ -969,7 +1064,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
     var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
     proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]]};
     t.shots++;phase='flight';
-    say(owner===0?'Released! Now it is a projectile.':'The computer released its stone!');
+    say(owner===0?'Released! Now it is a projectile.':'The computer let its cow fly!');
     sync();
   }
   // the stone passed angle target between phi0 and phi1 (moving in direction dir)?
@@ -988,7 +1083,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
       boom={x:r.x,y:r.y,t:0};
     } else boom={x:Math.max(0,Math.min(WW,r.x)),y:-99,t:0};
     var who=owner===0?'You':'The computer',msg;
-    if(hitAny.indexOf(1-owner)>=0) msg=owner===0?'Hit! The computer’s tank took damage.':'The computer hit your tank!';
+    if(owner===0&&hitAny.indexOf(1)>=0){stats.hits++;stats.score+=PTS.hit;}
+    if(hitAny.indexOf(1-owner)>=0) msg=owner===0?'Hit! +'+PTS.hit+' points. The computer’s tank took damage.':'The computer hit your tank!';
     else if(hitAny.indexOf(owner)>=0) msg=owner===0?'Ouch, you hit your own tank!':'The computer hit itself!';
     else if(r.out) msg=who+(r.x<0?' threw it off the left edge.':r.x>WW?' threw it off the right edge.':' missed.');
     else{
@@ -1015,7 +1111,29 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   function finish(){
     var a=tanks[0].hp,b=tanks[1].hp;
     over=a>b?'You win!':b>a?'The computer wins.':'A draw.';
-    phase='over';say(over+' Press New match (or Fire) to play again.');sync();
+    if(a>b){stats.win=1;stats.score+=PTS.win;}
+    phase='over';say(over+' Your score: '+stats.score+'.');sync();
+    // phase 4: the leaderboard will receive stats here
+    setTimeout(function(){if(phase==='over') showEnd();},900);
+  }
+  function showEnd(){
+    var st=stats,rows=[
+      ['Model choices right ('+st.model+' of '+st.n+')','+'+st.model*PTS.model],
+      ['Questions right on the first try ('+st.first+')','+'+st.first*PTS.first],
+      ['Questions right on the second try ('+st.second+')','+'+st.second*PTS.second],
+      ['Hits on the computer ('+st.hits+')','+'+st.hits*PTS.hit],
+      ['Win bonus','+'+st.win*PTS.win]];
+    var types=Object.keys(TNAMES).filter(function(k){return st.byType[k].n;}).map(function(k){var t=st.byType[k];
+      return '<tr><td>'+TNAMES[k]+'</td><td>'+(t.first?t.first+' first try':'')+(t.first&&t.second?', ':'')+(t.second?t.second+' second try':'')+(!t.first&&!t.second?'not yet':'')+' (of '+t.n+')</td></tr>';}).join('');
+    $('endcard').innerHTML='<h2>'+over+'</h2><div>You '+tanks[0].hp+' ♥ · Computer '+tanks[1].hp+' ♥</div>'+
+      '<div class="big">'+st.score+' points</div>'+
+      '<table>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('')+'</table>'+
+      '<div class="label">By question type</div><table>'+types+'</table>'+
+      '<div class="hint">Question IDs this match: '+(st.ids||[]).join(', ')+'</div>'+
+      '<div class="row"><button class="btn" id="endAgain">Play again</button><button class="btn ghost" id="endMenu">Change mode</button></div>';
+    $('endwrap').hidden=false;$('endAgain').focus();
+    $('endAgain').onclick=function(){$('endwrap').hidden=true;newMatch();};
+    $('endMenu').onclick=function(){$('endwrap').hidden=true;showMenu();};
   }
 
   /* ---------- computer ----------
@@ -1042,6 +1160,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 
   /* ---------- update ---------- */
   function update(dt){
+    if(mode!=='play') return;
     if(phase==='aim'||phase==='armed'||phase==='cpu'){
       var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
       var phi1=phi0+t.dir*v/R*dt/slowNow();
@@ -1052,6 +1171,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
       var n=Math.ceil(dt/0.002),h=dt/n;
       for(var i=0;i<n;i++){var r=step(proj,h);if(r){proj.trail.push([r.x,r.y]);explode(r);return;}}
       proj.trail.push([proj.x,proj.y]);
+      proj.rot=(proj.rot||0)+dt*5*(proj.vx<0?-1:1);   // the cow tumbles as it flies
     } else if(phase==='boom'){
       boom.t+=dt;if(boom.t>1) endShot();
     }
@@ -1107,13 +1227,43 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
     });
     ctx.restore();
   }
+  /* The projectile is a spherical cow (drawn here, our own art): a round spotted body, a small head with horns, ears and
+     a pink snout, stubby legs and a tail. Local frame: legs toward +y, head toward +x; flip mirrors it. */
+  function cow(x,y,r,rot,flip){
+    var ink='#26221f';
+    ctx.save();ctx.translate(x,y);ctx.rotate(rot);if(flip) ctx.scale(-1,1);
+    ctx.lineWidth=Math.max(1,r*0.11);ctx.strokeStyle=ink;ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.fillStyle=ink;
+    [-0.5,-0.18,0.18,0.5].forEach(function(lx){ctx.beginPath();ctx.ellipse(lx*r,r*0.9,r*0.12,r*0.24,0,0,7);ctx.fill();});
+    ctx.beginPath();ctx.moveTo(-r*0.92,-r*0.1);ctx.quadraticCurveTo(-r*1.4,-r*0.15,-r*1.3,r*0.35);ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fillStyle='#fbfaf6';ctx.fill();
+    ctx.save();ctx.clip();ctx.fillStyle=ink;
+    [[-0.38,-0.42,0.4,0.27,0.4],[0.32,0.4,0.32,0.22,-0.3],[-0.55,0.42,0.2,0.16,0.2],[0.15,-0.75,0.22,0.16,0]].forEach(function(e){
+      ctx.beginPath();ctx.ellipse(e[0]*r,e[1]*r,e[2]*r,e[3]*r,e[4],0,7);ctx.fill();});
+    ctx.restore();
+    ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.stroke();
+    var hx=r*0.95,hy=-r*0.35,hr=r*0.42;
+    if(r>=6){
+      ctx.beginPath();ctx.moveTo(hx-hr*0.35,hy-hr*0.7);ctx.lineTo(hx-hr*0.55,hy-hr*1.35);ctx.moveTo(hx+hr*0.3,hy-hr*0.75);ctx.lineTo(hx+hr*0.45,hy-hr*1.4);ctx.stroke();
+      ctx.fillStyle=ink;ctx.beginPath();ctx.ellipse(hx-hr*0.9,hy-hr*0.45,hr*0.45,hr*0.22,-0.5,0,7);ctx.fill();
+    }
+    ctx.beginPath();ctx.arc(hx,hy,hr,0,7);ctx.fillStyle='#fbfaf6';ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.ellipse(hx+hr*0.55,hy+hr*0.3,hr*0.5,hr*0.38,0,0,7);ctx.fillStyle='#f2a7b5';ctx.fill();ctx.stroke();
+    if(r>=6){
+      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(hx+hr*0.05,hy-hr*0.25,Math.max(0.8,hr*0.12),0,7);ctx.fill();
+      ctx.beginPath();ctx.arc(hx+hr*0.45,hy+hr*0.3,hr*0.08,0,7);ctx.arc(hx+hr*0.75,hy+hr*0.3,hr*0.08,0,7);ctx.fill();
+    }
+    ctx.restore();
+  }
+  // a cow on a sling: feet pointing out from the pivot (so it stands upright at the bottom), head facing the way it moves
+  function slingCow(x,y,r,phi,dir){cow(x,y,r,-Math.PI/2-phi,dir<0);}
   function drawStone(x,y){
     var X=px(x),Y=py(y);
     if(Y<-4){   // above the top: show where it is and how high
       ctx.fillStyle=col.ink;ctx.beginPath();ctx.moveTo(X,4);ctx.lineTo(X-6,14);ctx.lineTo(X+6,14);ctx.closePath();ctx.fill();
       text(Math.round(y)+' m',X,24,12,col.muted,'center',true);return;
     }
-    ctx.fillStyle=col.stone;ctx.beginPath();ctx.arc(X,Y,4.5,0,7);ctx.fill();
+    cow(X,Y,6.5,proj?proj.rot:0,proj&&proj.vx<0);
   }
   function drawTank(t,i){
     var c=i===0?col.accent:col.cpu,X=px(t.x),Y=py(t.y),w=TW*S,h=TH*S;
@@ -1130,7 +1280,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
     var s=holding?stonePos(t):{x:p.x,y:p.y-R*0.6};
     ctx.strokeStyle=col.muted;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(PX,PY);ctx.lineTo(px(s.x),py(s.y));ctx.stroke();
     ctx.fillStyle=col.ink;ctx.beginPath();ctx.arc(PX,PY,2.5,0,7);ctx.fill();
-    if(holding){ctx.fillStyle=col.stone;ctx.beginPath();ctx.arc(px(s.x),py(s.y),4,0,7);ctx.fill();}
+    if(holding) slingCow(px(s.x),py(s.y),5,t.phi,t.dir);
     // health
     for(k=0;k<MAXHP;k++){
       var hx=X+(k-1)*14,hy=Y+10;
@@ -1179,10 +1329,10 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
       for(var k=n;k>=1;k--){
         var ph=t.phi-t.dir*sweep*k/n;
         ctx.globalAlpha=0.35*(1-k/n);ctx.fillStyle=col.stone;
-        ctx.beginPath();ctx.arc(cx+r*Math.cos(ph),cy-r*Math.sin(ph),9*(1-0.4*k/n),0,7);ctx.fill();
+        ctx.beginPath();ctx.arc(cx+r*Math.cos(ph),cy-r*Math.sin(ph),13*(1-0.4*k/n),0,7);ctx.fill();
       }
       ctx.globalAlpha=1;
-      ctx.fillStyle=col.stone;ctx.beginPath();ctx.arc(sx,sy,9,0,7);ctx.fill();
+      slingCow(sx,sy,14,t.phi,t.dir);
     }
     // release point (Aim): a red circle with an R, drawn on top of the stone
     if(playerAim){
@@ -1196,7 +1346,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   function drawHud(){
     var x=W-16,y=26;
     text('Turn '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
-    text(shooter===0?'Your shot':'Computer’s shot',x,y+22,14,shooter===0?col.accent:col.cpu,'right',true);
+    text(shooter===0?(phase==='question'?'Your question':'Your shot'):'Computer’s shot',x,y+22,14,shooter===0?col.accent:col.cpu,'right',true);
+    if(stats) text('Score '+stats.score,x,y+46,15,col.ink,'right',true);
   }
   function drawOver(){
     ctx.save();rrect(W/2-190,H/2-70,380,120,14);ctx.fillStyle=col.panel;ctx.globalAlpha=0.96;ctx.fill();ctx.globalAlpha=1;
@@ -1215,11 +1366,12 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
     $('lastOut').textContent=last;
     $('fire').textContent=over?'Play again':shotMode==='aim'?'Fire':'Release!';
     $('fire').disabled=!over&&!mine;
-    $('hint').textContent=over?'':!mine?'Wait for your turn.'
-      :shotMode==='aim'?'Drag the red R on the sling cam to where the stone should be let go.'
+    $('scoreOut').textContent=stats?stats.score:0;
+    $('scoreSub').textContent=stats&&stats.n?'score · '+stats.first+' of '+stats.n+' right first try':'score';
+    $('hint').textContent=over?'':shooter===0&&phase==='question'?'Answer the question to earn your shot.':!mine?'Wait for your turn.'
+      :shotMode==='aim'?'Drag the red R on the sling cam to where the cow should be let go.'
       :shotMode==='time'?'Press Release (or Space) at the moment you want to let go.'
       :'Fast timing: the sling cam is only 4× slow motion. Let go at the right moment!';
-    document.querySelectorAll('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.m===shotMode);});
   }
   function canvasPt(e){var rc=cv.getBoundingClientRect();return {x:(e.clientX-rc.left)*W/rc.width,y:(e.clientY-rc.top)*H/rc.height};}
   function inCam(p){var b=CAM.box;return p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y>=b[1]&&p.y<=b[1]+b[3];}
@@ -1238,22 +1390,46 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
   $('spd').addEventListener('input',function(e){vSet=+e.target.value;sync();});
   $('fire').addEventListener('click',fire);
   $('newMatch').addEventListener('click',newMatch);
-  // phase 2 test: a question's result sets how you fire (phase 3 will do this before every shot)
-  $('tryQ').addEventListener('click',function(){
-    window.SSQ.open($('qType').value,function(r){
-      shotMode=r.tries===1?'aim':r.tries===2?'time':'fast';
-      say('Question: model '+(r.model?'✓':'✗')+', '+(r.tries===1?'right first try → Aim':r.tries===2?'right on the second try → Timing':'wrong twice → Fast timing')+'.');
-      if(shooter===0&&phase==='aim'){turnNo--;startPlayer();say('Question: model '+(r.model?'✓':'✗')+', '+(r.tries===1?'right first try → Aim':r.tries===2?'right on the second try → Timing':'wrong twice → Fast timing')+'.');}
-      sync();
-    });
-  });
-  document.querySelectorAll('#modeSeg button').forEach(function(b){b.addEventListener('click',function(){
-    shotMode=b.dataset.m;if(shooter===0&&phase==='aim') startPlayerMsg();sync();
-  });});
-  function startPlayerMsg(){turnNo--;startPlayer();}
+  /* ---------- modes: start screen, Play, Practice (?mode=play|practice) ---------- */
+  function setUrl(q){try{history.replaceState(null,'',location.pathname+q);}catch(e){}}   // not allowed from file:/data: previews
+  function showMenu(){
+    mode=null;matchId++;$('qwrap').hidden=true;$('endwrap').hidden=true;
+    document.body.classList.remove('mode-practice');
+    $('menu').hidden=false;setUrl('');
+    var c=document.querySelector('.card');if(c) c.focus();
+  }
+  function enterMode(m,noAuto){
+    mode=m;$('menu').hidden=true;setUrl('?mode='+m);
+    document.body.classList.toggle('mode-practice',m==='practice');
+    if(m==='play'){fit();newMatch();}
+    else{say('Practice: questions only. Nothing is recorded.');pShow();if(!noAuto) practiceNext();}
+  }
+  var pType='any',pStats=newStats();
+  function pShow(){
+    $('pN').textContent=pStats.n;$('pFirst').textContent=pStats.first;$('pSecond').textContent=pStats.second;
+    $('pModel').textContent=pStats.model+' / '+pStats.n;
+    document.querySelectorAll('#pType button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.t===pType);});
+  }
+  function practiceNext(){
+    if(mode!=='practice') return;
+    window.SSQ.open(pType==='any'?nextType():pType,function(r){record(pStats,r);pShow();$('pNext').focus();});
+  }
+  document.querySelectorAll('.card').forEach(function(c){c.addEventListener('click',function(){enterMode(c.dataset.mode);});});
+  $('changeMode').addEventListener('click',showMenu);
+  $('pNext').addEventListener('click',practiceNext);
+  function practiceId(id){
+    var ok=window.SSQ.openId(id,function(r){record(pStats,r);pShow();$('pNext').focus();});
+    var want=String(id).toUpperCase().replace(/\s+/g,''),got=ok?(document.querySelector('.q-id')||{}).textContent.replace('ID ',''):'';
+    $('pIdMsg').textContent=!ok?'That isn’t a question ID (it looks like FBD-LIFT-48213).'
+      :got!==want?'Opened '+got+'. The middle part didn’t match '+want+', so check that the ID was copied exactly.':'';
+    return ok;
+  }
+  $('pGo').addEventListener('click',function(){practiceId($('pId').value);});
+  $('pId').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();practiceId($('pId').value);}});
+  document.querySelectorAll('#pType button').forEach(function(b){b.addEventListener('click',function(){pType=b.dataset.t;pShow();});});
   document.addEventListener('keydown',function(e){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
-    if(!$('qwrap').hidden) return;
+    if(!$('qwrap').hidden||!$('endwrap').hidden||!$('menu').hidden||mode!=='play') return;
     if(e.key===' '){if(e.target.tagName==='INPUT') return;e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();fire();}
     else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&canAim()&&e.target.tagName!=='INPUT'){
       e.preventDefault();var d=(e.shiftKey?5:1)*DEG;marker=norm(marker+(e.key==='ArrowLeft'?d:-d));sync();
@@ -1280,7 +1456,11 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
     update(dt);draw();
     requestAnimationFrame(loop);
   }
+  var want=(location.search.match(/[?&]mode=(\w+)/)||[])[1];
   newMatch();fit();
+  var wantQ=(location.search.match(/[?&]q=([\w-]+)/)||[])[1];
+  if(wantQ&&window.SSQ.parseId(wantQ)){enterMode('practice',true);$('pId').value=wantQ;practiceId(wantQ);}
+  else if(want==='play'||want==='practice') enterMode(want); else showMenu();
   requestAnimationFrame(loop);
 })();
 </script>
