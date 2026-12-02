@@ -61,7 +61,7 @@ Phase 1 has a temporary "Test: how you fire" switch (Aim / Timing / Fast timing)
 - A nod to the Einstein doll that turns up in Pivot Interactives videos. `einstein()` draws our own doll (not the toy's art or packaging): wild white spiky hair, mustache, eyebrows, yellow sweater, gray trousers. It is drawn giant (`DOLL_H` = 4.5 m) so it reads on the field.
 - `maybeDoll()` at the start of your turns: from turn 2, a 35% chance (for sure by turn 5 if it hasn't come yet), at most `DOLL_MAX` = 2 times a match, at x = 25–75 m and at least 8 m from either tank. It stays for two of your shots, then wanders off. A cow that hits it (1.2 m half-width, full height) or lands within 2.2 m of it knocks it flying, spinning: +5 for you. The computer can knock it over (no points) but ignores it when planning (`step(..., plan)`).
 - The end card has an "Einstein doll bopped" row. The save sends `doll`, and the Scores tab gets an "Einstein doll" column (the script adds the header when an older Scores tab lacks it).
-- Raising `MAX_SCORE` (now 74) needs Richard to redeploy `leaderboard.gs` (Manage deployments → edit → New version; the URL stays the same). Until then, the deployed script refuses scores over 49.
+- Changing `MAX_SCORE` (now 74) needs Richard to redeploy `leaderboard.gs` (Manage deployments → edit → New version; the URL stays the same). Redeployed and checked on 2026-12-02: a score of 50 was accepted, and the test row was deleted.
 - Mock-only test hooks: `SSDEBUG.doll()` places a doll now, and `SSDEBUG.drop(x)` drops a cow from 6 m above x.
 
 ## Streak: trajectory preview

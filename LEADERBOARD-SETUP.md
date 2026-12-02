@@ -67,4 +67,4 @@ One row per finished match, with the time, class, student, score, whether they w
 ## Limits worth knowing
 
 - Students pick their own name from the class list, so a student could pick a classmate's name. The class code keeps outsiders out, but it doesn't stop that.
-- A determined student could send a made-up score from the browser. The script rejects anything above the 49-point maximum, and every match is logged with its details, so odd scores are easy to spot.
+- A determined student could send a made-up score from the browser. The script rejects anything above the 74-point maximum, and every match is logged with its details, so odd scores are easy to spot.
