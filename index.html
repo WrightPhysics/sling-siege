@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sling Siege</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,700&display=swap" rel="stylesheet">
+<!-- digits only (text=0-9): Atkinson Hyperlegible's slashed zero made "40" read as "49" at canvas sizes -->
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,700;1,700&text=0123456789&display=swap" rel="stylesheet">
+<style>
+/* Layout: the battlefield canvas on the left (with the sling cam inset at its top left) and a control rail on the right (stacked below on small screens). */
+:root{
+  --bg:#f3f5fa;
+  --panel:#ffffff;
+  --floor:#f7f9fd;       /* sky */
+  --ink:#141a2b;
+  --muted:#5b6478;
+  --line:#d3d9e6;
+  --accent:#1e44b4;      /* worksheet blue: your tank */
+  --accent-ink:#ffffff;
+  --vel:#0a7d55;         /* velocity: green */
+  --net:#e8740c;         /* net force: orange */
+  --acc:#c8102e;         /* acceleration: red */
+  --ground:#cfdcb8;
+  --ground-edge:#7d9460;
+  --stone:#4a4f5c;
+  --cpu:#6b5a4a;         /* computer tank */
+  --boom:#f2c12e;
+  --font: "Source Sans 3", "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1220; --panel:#171c2e; --floor:#121728; --ink:#eef1f8; --muted:#9aa4bb;
+    --line:#2c3450; --accent:#7f9cff; --accent-ink:#0b1020; --vel:#3fd6a0; --net:#ffa040; --acc:#ff5c5c;
+    --ground:#2b3a26; --ground-edge:#6f8f55; --stone:#c3c8d4; --cpu:#c9a98a; --boom:#ffd54a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1220; --panel:#171c2e; --floor:#121728; --ink:#eef1f8; --muted:#9aa4bb;
+  --line:#2c3450; --accent:#7f9cff; --accent-ink:#0b1020; --vel:#3fd6a0; --net:#ffa040; --acc:#ff5c5c;
+  --ground:#2b3a26; --ground-edge:#6f8f55; --stone:#c3c8d4; --cpu:#c9a98a; --boom:#ffd54a;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.35}
+.app{display:flex;flex-direction:column;gap:12px;padding:16px;height:100%;max-width:1700px;margin:0 auto}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:1.35rem;margin:0;text-wrap:balance}
+.caption{color:var(--muted);font-size:1.05rem;flex:1;min-width:200px}
+.floorwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--floor);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+canvas{display:block;max-width:100%;max-height:100%;touch-action:none}
+.stage{flex:1}
+/* controls bar under the battlefield */
+.bar{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(170px,1fr) minmax(200px,1.3fr) minmax(230px,1.3fr) auto;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;flex-shrink:0}
+.bar .row{display:flex;gap:10px;align-items:center}
+.bar .row input{flex:1}
+.group{display:flex;flex-direction:column;gap:8px}
+.label{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.btn{font:inherit;font-weight:700;padding:10px 12px;border-radius:8px;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.big{font-size:1.2rem;padding:14px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--vel);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1.5px solid var(--accent);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-weight:700;font-size:.8rem;padding:7px 2px;border:0;background:transparent;color:var(--accent);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.tile b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile span{font-size:.78rem;color:var(--muted)}
+.tile.wide b{font-size:1rem;white-space:normal}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{font-size:.85rem;color:var(--muted)}
+.test{border:1.5px dashed var(--line);border-radius:10px;padding:10px}
+@media (max-width:1000px){
+  html,body{height:auto}
+  .app{height:auto}
+  .floorwrap{flex:none}
+  .bar{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage">
+    <div class="head">
+      <h1>Sling Siege</h1>
+      <div class="caption" id="caption" aria-live="polite"></div>
+    </div>
+    <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="Your sling tank on the left and the computer's tank on the right, across hilly ground. A sling cam at the top left shows your sling up close."></canvas></div>
+  </section>
+
+  <section class="bar">
+    <div class="group">
+      <div class="label">Sling speed</div>
+      <div class="row">
+        <input type="range" id="spd" min="5" max="40" step="0.5" value="18" aria-label="Sling speed in metres per second">
+        <div class="tile"><b id="vOut">18.0 m/s</b><span id="perOut">1 turn: 0.52 s</span></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <button class="btn big" id="fire">Fire</button>
+      <div class="hint" id="hint"></div>
+    </div>
+
+    <div class="tile wide"><b id="lastOut">–</b><span>last shot</span></div>
+
+    <!-- Phase 1 only: until the questions decide how each shot is fired -->
+    <div class="group test">
+      <div class="label">Test: how you fire</div>
+      <div class="seg" id="modeSeg">
+        <button data-m="aim" aria-pressed="true">Aim</button>
+        <button data-m="time" aria-pressed="false">Timing</button>
+        <button data-m="fast" aria-pressed="false">Fast timing</button>
+      </div>
+      <div class="hint">Later: right 1st try = Aim, right 2nd try = Timing (8× slow motion), wrong twice = Fast timing (4×).</div>
+    </div>
+
+    <div class="group">
+      <button class="btn ghost" id="newMatch">New match</button>
+      <div class="hint">Space fires. In Aim, ← → move the release point (Shift: 5°).</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id);};
+  var cv=$('cv'),ctx=cv.getContext('2d'),wrap=$('wrap');
+
+  /* ---------- world (SI, g = 10 N/kg) ----------
+     The battlefield is WW = 100 m wide, drawn at S = 11 px/m across the canvas's W = 1100 px; y is up, ground level 0 is drawn at GY px.
+     The canvas height H follows the space on screen (440 to 640 px, set in fit()) so the field always fills the width; only the sky changes.
+     Each tank has a sling: a stone on a rope of radius R turning in a vertical circle at constant speed v
+     (a motor keeps it steady, so it is uniform circular motion). Your sling turns counterclockwise (dir +1),
+     the computer's clockwise (dir -1), so both throw forward from the bottom/front of the circle.
+     Stone angle phi is measured from +x, counterclockwise; its velocity is dir*v*(-sin phi, cos phi), tangent to the circle.
+     The spin is shown in slow motion (SLOW x, or FAST_SLOW x for a "Fast timing" shot) so a release can be timed;
+     the flight is real time. No v arrow is ever drawn: knowing v is tangent is the point. */
+  var W=1100,H=560,G=10,WW=100,S=11,GY=H-18;
+  var R=1.5,POST=2.6,TW=4,TH=1.2,DOME=0.6,SLOW=8,FAST_SLOW=4,BLAST=3,MAXHP=3,TURNS=6;
+  var NX=501,DX=WW/(NX-1),terr=new Float64Array(NX);
+  var CAM={x:139,y:152,r:80,box:[14,14,250,268]};   // sling cam inset (canvas px)
+  var DEG=Math.PI/180;
+
+  var tanks,turnNo,phase,shooter,proj,boom,cpu,shotMode='aim',vSet=18,marker=-45*DEG,last='–',over=null,trails=[[],[]];
+  var col={};
+
+  function rand(a,b){return a+Math.random()*(b-a);}
+  function gauss(){var u=1-Math.random(),v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+  function th(x){
+    if(x<=0) return terr[0]; if(x>=WW) return terr[NX-1];
+    var i=Math.floor(x/DX),f=x/DX-i;return terr[i]*(1-f)+terr[Math.min(i+1,NX-1)]*f;
+  }
+  function px(x){return x*S;}
+  function py(y){return GY-y*S;}
+  function slowNow(){return shooter===0&&shotMode==='fast'?FAST_SLOW:SLOW;}
+  function norm(a){a=a%(2*Math.PI);if(a>Math.PI)a-=2*Math.PI;if(a<=-Math.PI)a+=2*Math.PI;return a;}
+
+  /* ---------- terrain and tanks ---------- */
+  function makeTerrain(){
+    var a1=rand(1,3),p1=rand(0,6.3),a2=rand(0.4,1.4),p2=rand(0,6.3);
+    var hx=rand(42,58),hh=rand(4,16),hw=rand(6,12);
+    var f=function(x){return 6+a1*Math.sin(x/17+p1)+a2*Math.sin(x/7+p2)+hh*Math.exp(-Math.pow((x-hx)/hw,2));};
+    var pads=[{x:10,y:f(10)},{x:rand(80,92)}];pads[1].y=f(pads[1].x);
+    for(var i=0;i<NX;i++){
+      var x=i*DX,y=f(x);
+      pads.forEach(function(p){
+        var d=Math.abs(x-p.x);
+        if(d<3) y=p.y; else if(d<6){var w=(d-3)/3;w=w*w*(3-2*w);y=p.y*(1-w)+y*w;}
+      });
+      terr[i]=y;
+    }
+    return pads;
+  }
+  function newMatch(){
+    var pads=makeTerrain();
+    tanks=[
+      {name:'You',x:pads[0].x,y:pads[0].y,dir:1,hp:MAXHP,phi:-90*DEG,shots:0},
+      {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
+    ];
+    trails=[[],[]];over=null;proj=null;boom=null;last='–';turnNo=0;
+    startPlayer();
+  }
+  function pivot(t){return {x:t.x,y:t.y+TH+POST};}
+  function stonePos(t){var p=pivot(t);return {x:p.x+R*Math.cos(t.phi),y:p.y+R*Math.sin(t.phi)};}
+  function stoneVel(t,v){return {x:t.dir*v*-Math.sin(t.phi),y:t.dir*v*Math.cos(t.phi)};}
+  // release angle phi for a launch direction theta (above +x)
+  function phiFor(dir,theta){return norm(theta-dir*Math.PI/2);}
+
+  /* ---------- flight ---------- */
+  function tankAt(x,y,t,owner){
+    for(var i=0;i<tanks.length;i++){
+      var k=tanks[i];
+      if(i===owner&&t<0.08) continue;
+      if(Math.abs(x-k.x)<=TW/2+0.3&&y>=k.y-0.2&&y<=k.y+TH+DOME+0.3) return i;
+    }
+    return -1;
+  }
+  // one step of projectile motion; returns null while flying, or where/why it stopped
+  function step(p,h){
+    p.vy-=G*h;p.x+=p.vx*h;p.y+=p.vy*h;p.t+=h;
+    var k=tankAt(p.x,p.y,p.t,p.owner);
+    if(k>=0) return {x:p.x,y:p.y,tank:k};
+    if(p.x<-3||p.x>WW+3||p.y<-5) return {x:p.x,y:p.y,out:true};
+    if(p.x>=0&&p.x<=WW&&p.y<=th(p.x)) return {x:p.x,y:th(p.x)};
+    return null;
+  }
+  function simulate(x,y,vx,vy,owner){
+    var p={x:x,y:y,vx:vx,vy:vy,t:0,owner:owner},r;
+    while(p.t<14){r=step(p,0.01);if(r) return r;}
+    return {x:p.x,y:p.y,out:true};
+  }
+
+  /* ---------- turns ---------- */
+  function startPlayer(){
+    turnNo++;shooter=0;phase='aim';tanks[0].phi=-90*DEG;
+    say(shotMode==='aim'?'Your turn. Drag the release point on the sling cam, set the speed, then Fire.'
+      :'Your turn. Set the speed, then press Release (or Space) at the right moment.');
+    sync();
+  }
+  function fire(){
+    if(over){newMatch();return;}
+    if(shooter!==0||phase!=='aim') return;
+    if(shotMode==='aim'){phase='armed';say('Releasing when the stone reaches your release point…');}
+    else release(tanks[0],vSet);
+    sync();
+  }
+  function release(t,v){
+    var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
+    proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]]};
+    t.shots++;phase='flight';
+    say(owner===0?'Released! Now it is a projectile.':'The computer released its stone!');
+    sync();
+  }
+  // the stone passed angle target between phi0 and phi1 (moving in direction dir)?
+  function passed(dir,phi0,phi1,target){
+    var s0=dir*phi0-dir*target,s1=dir*phi1-dir*target,T=2*Math.PI;
+    return Math.floor(s1/T)>Math.floor(s0/T);
+  }
+  function explode(r){
+    var owner=proj.owner,foe=tanks[1-owner],me=tanks[owner],hitAny=[];
+    trails[owner]=proj.trail;proj=null;
+    if(!r.out){
+      tanks.forEach(function(k,i){
+        if(r.tank===i||Math.hypot(r.x-k.x,r.y-(k.y+0.9))<=BLAST){k.hp=Math.max(0,k.hp-1);hitAny.push(i);}
+      });
+      if(r.tank===undefined) crater(r.x,r.y,1.8);
+      boom={x:r.x,y:r.y,t:0};
+    } else boom={x:Math.max(0,Math.min(WW,r.x)),y:-99,t:0};
+    var who=owner===0?'You':'The computer',msg;
+    if(hitAny.indexOf(1-owner)>=0) msg=owner===0?'Hit! The computer’s tank took damage.':'The computer hit your tank!';
+    else if(hitAny.indexOf(owner)>=0) msg=owner===0?'Ouch, you hit your own tank!':'The computer hit itself!';
+    else if(r.out) msg=who+(r.x<0?' threw it off the left edge.':r.x>WW?' threw it off the right edge.':' missed.');
+    else{
+      var d=(r.x-foe.x)*me.dir;   // + means past the target
+      msg=who+' missed: '+Math.abs(d).toFixed(1)+' m '+(d<0?'short':'long')+'.';
+    }
+    if(owner===0) last=msg;
+    say(msg);phase='boom';sync();
+  }
+  function crater(cx,cy,r){
+    for(var i=0;i<NX;i++){
+      var x=i*DX,d=Math.abs(x-cx);
+      if(d>=r||Math.abs(x-tanks[0].x)<3||Math.abs(x-tanks[1].x)<3) continue;
+      var b=cy-Math.sqrt(r*r-d*d);
+      if(terr[i]>b) terr[i]=Math.max(0.5,b);
+    }
+  }
+  function endShot(){
+    boom=null;
+    var dead=tanks.filter(function(k){return k.hp<=0;});
+    if(dead.length||(shooter===1&&turnNo>=TURNS)){finish();return;}
+    if(shooter===0) startCpu(); else startPlayer();
+  }
+  function finish(){
+    var a=tanks[0].hp,b=tanks[1].hp;
+    over=a>b?'You win!':b>a?'The computer wins.':'A draw.';
+    phase='over';say(over+' Press New match (or Fire) to play again.');sync();
+  }
+
+  /* ---------- computer ----------
+     It searches launch directions and speeds for the shot that lands nearest your tank (with the real terrain),
+     then adds aiming error that shrinks each turn (shot k: speed error ~8% x 0.6^k, direction ~4° x 0.6^k). */
+  function startCpu(){
+    shooter=1;phase='cpu';
+    var t=tanks[1],me=tanks[0],best=null;
+    var target={x:me.x,y:me.y+0.9};
+    for(var a=95;a<=165;a+=2){
+      var phi=phiFor(-1,a*DEG),p=pivot(t),x0=p.x+R*Math.cos(phi),y0=p.y+R*Math.sin(phi);
+      for(var v=6;v<=30;v+=0.25){
+        var r=simulate(x0,y0,v*Math.cos(a*DEG),v*Math.sin(a*DEG),1);
+        var miss=r.tank===0?0:r.tank===1||r.out?999:Math.hypot(r.x-target.x,r.y-target.y);
+        if(!best||miss<best.miss) best={a:a,v:v,miss:miss};
+      }
+    }
+    var f=Math.pow(0.6,t.shots);
+    var aim=(best.a+gauss()*4*f)*DEG,v=Math.max(5,Math.min(30,best.v*(1+gauss()*0.08*f)));
+    cpu={v:v,phi:phiFor(-1,aim),wait:1.4};
+    t.phi=-90*DEG;
+    say('The computer is winding up…');sync();
+  }
+
+  /* ---------- update ---------- */
+  function update(dt){
+    if(phase==='aim'||phase==='armed'||phase==='cpu'){
+      var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
+      var phi1=phi0+t.dir*v/R*dt/slowNow();
+      if(phase==='armed'&&passed(t.dir,phi0,phi1,marker)){t.phi=marker;release(t,v);return;}
+      if(phase==='cpu'){cpu.wait-=dt;if(cpu.wait<=0&&passed(t.dir,phi0,phi1,cpu.phi)){t.phi=cpu.phi;release(t,v);return;}}
+      t.phi=norm(phi1);
+    } else if(phase==='flight'){
+      var n=Math.ceil(dt/0.002),h=dt/n;
+      for(var i=0;i<n;i++){var r=step(proj,h);if(r){proj.trail.push([r.x,r.y]);explode(r);return;}}
+      proj.trail.push([proj.x,proj.y]);
+    } else if(phase==='boom'){
+      boom.t+=dt;if(boom.t>1) endShot();
+    }
+  }
+
+  /* ---------- drawing helpers ---------- */
+  function readColors(){
+    var cs=getComputedStyle(document.documentElement);
+    ['panel','floor','ink','muted','line','accent','vel','net','acc','ground','ground-edge','stone','cpu','boom'].forEach(function(k){col[k]=cs.getPropertyValue('--'+k).trim();});
+  }
+  function fam(){return getComputedStyle(document.body).fontFamily;}
+  function arrow(x1,y1,x2,y2,c,w){
+    var Ln=Math.hypot(x2-x1,y2-y1);if(Ln<2) return;
+    var a=Math.atan2(y2-y1,x2-x1),hd=Math.min(5+w*2.2,Ln*0.6);
+    ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=w;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2-Math.cos(a)*hd*0.8,y2-Math.sin(a)*hd*0.8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-hd*Math.cos(a-0.45),y2-hd*Math.sin(a-0.45));ctx.lineTo(x2-hd*Math.cos(a+0.45),y2-hd*Math.sin(a+0.45));ctx.closePath();ctx.fill();
+  }
+  function text(s,x,y,size,c,align,bold,halo){
+    ctx.font=(bold?'700 ':'')+size+'px '+fam();ctx.textAlign=align||'left';ctx.textBaseline='middle';
+    ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle=halo||col.floor;ctx.strokeText(s,x,y);ctx.fillStyle=c;ctx.fillText(s,x,y);
+  }
+  function rrect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+  /* ---------- drawing ---------- */
+  function draw(){
+    readColors();
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle=col.floor;ctx.fillRect(0,0,W,H);
+    drawTrails();
+    drawGround();
+    tanks.forEach(drawTank);
+    if(proj) drawStone(proj.x,proj.y);
+    if(boom) drawBoom();
+    drawCam();
+    drawHud();
+    if(over) drawOver();
+  }
+  function drawGround(){
+    ctx.beginPath();ctx.moveTo(0,H);
+    for(var i=0;i<NX;i++) ctx.lineTo(px(i*DX),py(terr[i]));
+    ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=col.ground;ctx.fill();
+    ctx.beginPath();for(i=0;i<NX;i++){if(i)ctx.lineTo(px(i*DX),py(terr[i]));else ctx.moveTo(0,py(terr[0]));}
+    ctx.strokeStyle=col['ground-edge'];ctx.lineWidth=2.5;ctx.stroke();
+  }
+  function drawTrails(){
+    ctx.save();ctx.setLineDash([2,6]);ctx.lineWidth=2;
+    [0,1].forEach(function(i){
+      var tr=proj&&proj.owner===i?proj.trail:trails[i];if(!tr||tr.length<2) return;
+      ctx.globalAlpha=proj&&proj.owner===i?0.9:0.35;
+      ctx.strokeStyle=i===0?col.accent:col.cpu;ctx.beginPath();
+      tr.forEach(function(p,k){if(k)ctx.lineTo(px(p[0]),py(p[1]));else ctx.moveTo(px(p[0]),py(p[1]));});ctx.stroke();
+    });
+    ctx.restore();
+  }
+  function drawStone(x,y){
+    var X=px(x),Y=py(y);
+    if(Y<-4){   // above the top: show where it is and how high
+      ctx.fillStyle=col.ink;ctx.beginPath();ctx.moveTo(X,4);ctx.lineTo(X-6,14);ctx.lineTo(X+6,14);ctx.closePath();ctx.fill();
+      text(Math.round(y)+' m',X,24,12,col.muted,'center',true);return;
+    }
+    ctx.fillStyle=col.stone;ctx.beginPath();ctx.arc(X,Y,4.5,0,7);ctx.fill();
+  }
+  function drawTank(t,i){
+    var c=i===0?col.accent:col.cpu,X=px(t.x),Y=py(t.y),w=TW*S,h=TH*S;
+    // treads
+    rrect(X-w/2,Y-h*0.45,w,h*0.45,h*0.22);ctx.fillStyle=col.ink;ctx.globalAlpha=0.75;ctx.fill();ctx.globalAlpha=1;
+    for(var k=0;k<5;k++){ctx.fillStyle=col.floor;ctx.beginPath();ctx.arc(X-w/2+w*(k+0.5)/5,Y-h*0.22,2.2,0,7);ctx.fill();}
+    // body and dome
+    rrect(X-w/2+3,Y-h,w-6,h*0.6,4);ctx.fillStyle=c;ctx.fill();
+    ctx.beginPath();ctx.arc(X,Y-h,DOME*S,Math.PI,0);ctx.fill();
+    // the sling post, rope and stone (true scale)
+    var p=pivot(t),PX=px(p.x),PY=py(p.y);
+    ctx.strokeStyle=col.ink;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(X,Y-h-DOME*S+2);ctx.lineTo(PX,PY);ctx.stroke();
+    var holding=!(proj&&proj.owner===i)&&!(boom&&shooter===i);
+    var s=holding?stonePos(t):{x:p.x,y:p.y-R*0.6};
+    ctx.strokeStyle=col.muted;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(PX,PY);ctx.lineTo(px(s.x),py(s.y));ctx.stroke();
+    ctx.fillStyle=col.ink;ctx.beginPath();ctx.arc(PX,PY,2.5,0,7);ctx.fill();
+    if(holding){ctx.fillStyle=col.stone;ctx.beginPath();ctx.arc(px(s.x),py(s.y),4,0,7);ctx.fill();}
+    // health
+    for(k=0;k<MAXHP;k++){
+      var hx=X+(k-1)*14,hy=Y+10;
+      ctx.beginPath();ctx.arc(hx,hy,5,0,7);
+      if(k<t.hp){ctx.fillStyle=c;ctx.fill();} else {ctx.strokeStyle=col.muted;ctx.lineWidth=1.5;ctx.stroke();}
+    }
+  }
+  function drawBoom(){
+    if(boom.y<-50) return;
+    var f=Math.min(1,boom.t/0.35),X=px(boom.x),Y=py(boom.y);
+    ctx.save();ctx.globalAlpha=Math.max(0,1-boom.t);
+    ctx.fillStyle=col.boom;ctx.beginPath();ctx.arc(X,Y,BLAST*S*f,0,7);ctx.fill();
+    ctx.strokeStyle=col.ink;ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+  }
+  // the sling cam: the current shooter's sling, big, in slow motion
+  function drawCam(){
+    var b=CAM.box,t=tanks[shooter],cx=CAM.x,cy=CAM.y,r=CAM.r;
+    ctx.save();
+    rrect(b[0],b[1],b[2],b[3],10);ctx.globalAlpha=0.94;ctx.fillStyle=col.panel;ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.stroke();
+    text('Sling cam: '+(shooter===0?'your sling':'the computer'),b[0]+12,b[1]+16,13,col.ink,'left',true,col.panel);
+    var spd=shooter===0?vSet:cpu?cpu.v:vSet;
+    text(slowNow()+'× slow motion · real: 1 turn in '+(2*Math.PI*R/spd).toFixed(2)+' s',b[0]+12,b[1]+33,12,col.muted,'left',false,col.panel);
+    // post and a hint of the tank below
+    ctx.strokeStyle=col.ink;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,b[1]+b[3]-6);ctx.stroke();
+    // horizontal reference line, path circle
+    ctx.save();ctx.setLineDash([5,5]);ctx.strokeStyle=col.muted;ctx.lineWidth=1;ctx.globalAlpha=0.6;
+    ctx.beginPath();ctx.moveTo(cx-r-20,cy);ctx.lineTo(cx+r+20,cy);ctx.stroke();
+    ctx.globalAlpha=1;ctx.strokeStyle=col.line;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke();ctx.restore();
+    // direction of spin: a small curved arrow outside the circle, at the top
+    var a0=t.dir>0?60*DEG:120*DEG,a1=t.dir>0?110*DEG:70*DEG,rr=r+12;
+    ctx.strokeStyle=col.muted;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,rr,-a0,-a1,t.dir>0);ctx.stroke();
+    var ex=cx+rr*Math.cos(a1),ey=cy-rr*Math.sin(a1),tx=-Math.sin(a1)*t.dir,ty=-Math.cos(a1)*t.dir;
+    arrow(ex-tx*6,ey-ty*6,ex+tx*2,ey+ty*2,col.muted,2);
+
+    var holding=phase==='aim'||phase==='armed'||phase==='cpu';
+    var playerAim=shooter===0&&shotMode==='aim'&&(phase==='aim'||phase==='armed');
+    // rope and stone
+    var sx=cx+r*Math.cos(t.phi),sy=cy-r*Math.sin(t.phi);
+    if(!holding){sx=cx;sy=cy+r*0.45;}
+    ctx.strokeStyle=col.muted;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(sx,sy);ctx.stroke();
+    ctx.fillStyle=col.ink;ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill();
+    if(holding){
+      // motion streak: the arc the stone swept in the last 0.25 s on screen, so a faster spin shows a longer streak
+      var sweep=Math.min(2.6,spd/R/slowNow()*0.25),n=14;
+      for(var k=n;k>=1;k--){
+        var ph=t.phi-t.dir*sweep*k/n;
+        ctx.globalAlpha=0.35*(1-k/n);ctx.fillStyle=col.stone;
+        ctx.beginPath();ctx.arc(cx+r*Math.cos(ph),cy-r*Math.sin(ph),9*(1-0.4*k/n),0,7);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+      ctx.fillStyle=col.stone;ctx.beginPath();ctx.arc(sx,sy,9,0,7);ctx.fill();
+    }
+    // release point (Aim): a red circle with an R, drawn on top of the stone
+    if(playerAim){
+      var mx=cx+r*Math.cos(marker),my=cy-r*Math.sin(marker);
+      ctx.fillStyle=col.acc;ctx.strokeStyle=col.panel;ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(mx,my,12,0,7);ctx.fill();ctx.stroke();
+      ctx.font='700 15px '+fam();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffffff';ctx.fillText('R',mx,my+1);
+    }
+    ctx.restore();
+  }
+  function drawHud(){
+    var x=W-16,y=26;
+    text('Turn '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
+    text(shooter===0?'Your shot':'Computer’s shot',x,y+22,14,shooter===0?col.accent:col.cpu,'right',true);
+  }
+  function drawOver(){
+    ctx.save();rrect(W/2-190,H/2-70,380,120,14);ctx.fillStyle=col.panel;ctx.globalAlpha=0.96;ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle=col.accent;ctx.lineWidth=2;ctx.stroke();ctx.restore();
+    text(over,W/2,H/2-30,30,col.ink,'center',true,col.panel);
+    text('You '+tanks[0].hp+' ♥  ·  Computer '+tanks[1].hp+' ♥',W/2,H/2+10,16,col.muted,'center',false,col.panel);
+  }
+
+  /* ---------- UI ---------- */
+  function say(s){$('caption').textContent=s;}
+  function sync(){
+    var mine=shooter===0&&phase==='aim';
+    $('spd').disabled=!mine;
+    $('vOut').textContent=vSet.toFixed(1)+' m/s';
+    $('perOut').textContent='1 turn: '+(2*Math.PI*R/vSet).toFixed(2)+' s';
+    $('lastOut').textContent=last;
+    $('fire').textContent=over?'Play again':shotMode==='aim'?'Fire':'Release!';
+    $('fire').disabled=!over&&!mine;
+    $('hint').textContent=over?'':!mine?'Wait for your turn.'
+      :shotMode==='aim'?'Drag the red R on the sling cam to where the stone should be let go.'
+      :shotMode==='time'?'Press Release (or Space) at the moment you want to let go.'
+      :'Fast timing: the sling cam is only 4× slow motion. Let go at the right moment!';
+    document.querySelectorAll('#modeSeg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.m===shotMode);});
+  }
+  function canvasPt(e){var rc=cv.getBoundingClientRect();return {x:(e.clientX-rc.left)*W/rc.width,y:(e.clientY-rc.top)*H/rc.height};}
+  function inCam(p){var b=CAM.box;return p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y>=b[1]&&p.y<=b[1]+b[3];}
+  function canAim(){return shooter===0&&phase==='aim'&&shotMode==='aim';}
+  var dragging=false;
+  function aimAt(p){marker=Math.atan2(-(p.y-CAM.y),p.x-CAM.x);sync();}
+  cv.addEventListener('pointerdown',function(e){var p=canvasPt(e);if(canAim()&&inCam(p)){dragging=true;cv.setPointerCapture(e.pointerId);aimAt(p);}});
+  cv.addEventListener('pointermove',function(e){
+    var p=canvasPt(e);
+    if(dragging){aimAt(p);return;}
+    cv.style.cursor=canAim()&&inCam(p)?'grab':'default';
+  });
+  cv.addEventListener('pointerup',function(){dragging=false;});
+  cv.addEventListener('pointercancel',function(){dragging=false;});
+
+  $('spd').addEventListener('input',function(e){vSet=+e.target.value;sync();});
+  $('fire').addEventListener('click',fire);
+  $('newMatch').addEventListener('click',newMatch);
+  document.querySelectorAll('#modeSeg button').forEach(function(b){b.addEventListener('click',function(){
+    shotMode=b.dataset.m;if(shooter===0&&phase==='aim') startPlayerMsg();sync();
+  });});
+  function startPlayerMsg(){turnNo--;startPlayer();}
+  document.addEventListener('keydown',function(e){
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key===' '){if(e.target.tagName==='INPUT') return;e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();fire();}
+    else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&canAim()&&e.target.tagName!=='INPUT'){
+      e.preventDefault();var d=(e.shiftKey?5:1)*DEG;marker=norm(marker+(e.key==='ArrowLeft'?d:-d));sync();
+    }
+  });
+
+  function fit(){
+    var rc=wrap.getBoundingClientRect();
+    var availW=rc.width,availH=window.innerWidth<=820?Infinity:rc.height;
+    H=isFinite(availH)?Math.round(Math.max(440,Math.min(640,W*availH/availW))):560;GY=H-18;
+    var s=Math.min(availW/W,availH/H);
+    if(!isFinite(s)||s<=0) s=1;
+    var dpr=window.devicePixelRatio||1;
+    cv.style.width=Math.floor(W*s)+'px';cv.style.height=Math.floor(H*s)+'px';
+    cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);
+    ctx.setTransform(s*dpr,0,0,s*dpr,0,0);
+    draw();
+  }
+  window.addEventListener('resize',fit);
+
+  var prev=null;
+  function loop(ts){
+    var dt=prev===null?0:Math.min(0.05,(ts-prev)/1000);prev=ts;
+    update(dt);draw();
+    requestAnimationFrame(loop);
+  }
+  newMatch();fit();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
