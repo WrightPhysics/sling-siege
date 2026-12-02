@@ -16,11 +16,11 @@
  * Nothing about students is returned without the right class code.
  */
 
-var MAX_SCORE = 49;          // 6 questions x (model 1 + first try 3) + 3 hits x 5 + win 10
+var MAX_SCORE = 59;          // 6 questions x (model 1 + first try 3) + 3 hits x 5 + 2 Einstein dolls x 5 + win 10
 var ALL = 'All classes';
 var TOP = 25;
 var SCORE_HEADERS = ['Time', 'Class', 'Student ID', 'Name', 'Score', 'Won', 'Model right', 'First try', 'Second try',
-                     'Hits', 'Questions', 'Question IDs', 'By type'];
+                     'Hits', 'Questions', 'Question IDs', 'By type', 'Einstein doll'];
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -92,9 +92,10 @@ function submit_(p) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sh = ss.getSheetByName('Scores');
     if (!sh) { sh = ss.insertSheet('Scores'); sh.appendRow(SCORE_HEADERS); sh.setFrozenRows(1); }
+    else if (sh.getLastColumn() < SCORE_HEADERS.length) sh.getRange(1, 1, 1, SCORE_HEADERS.length).setValues([SCORE_HEADERS]);   // a column added later
     sh.appendRow([new Date(), cls, st.id, st.name, score, p.won === '1' ? 'yes' : 'no',
       int_(p.model, 0, 6), int_(p.first, 0, 6), int_(p.second, 0, 6), int_(p.hits, 0, 3), int_(p.n, 0, 6),
-      String(p.ids || '').slice(0, 200), String(p.types || '').slice(0, 200)]);
+      String(p.ids || '').slice(0, 200), String(p.types || '').slice(0, 200), int_(p.doll, 0, 2)]);
   } finally {
     lock.releaseLock();
   }

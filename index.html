@@ -1002,7 +1002,7 @@ body:not(.mode-board) .board{display:none}
     if(p.action==='submit'){
       var st=mStudents(cls).filter(function(s){return s.id===p.sid;})[0];
       if(!st) return {ok:false,error:'That name is not on the class roster.'};
-      var sc=parseInt(p.score,10);if(!(sc>=0&&sc<=49)) return {ok:false,error:'That score is not possible.'};
+      var sc=parseInt(p.score,10);if(!(sc>=0&&sc<=59)) return {ok:false,error:'That score is not possible.'};
       var rows=load('ss.mock.scores')||[];rows.push({t:Date.now(),cls:cls,sid:st.id,name:st.name,score:sc});save('ss.mock.scores',rows);
       var b=mBest(cls),me=b.filter(function(r){return r.id===st.id;})[0];
       return {ok:true,cls:cls,name:st.name,best:me.score,rank:me.rank,of:b.length,board:mStrip(b,st.id)};
@@ -1017,7 +1017,7 @@ body:not(.mode-board) .board{display:none}
     var p=player();if(!p) return Promise.resolve({ok:false,error:'Not signed in.'});
     var t=stats.byType,types=Object.keys(t).map(function(k){return k+':'+t[k].first+'/'+t[k].second+'/'+t[k].n;}).join(',');
     var params={action:'submit',cls:p.cls,code:p.code,sid:p.sid,score:stats.score,won:stats.win?1:0,model:stats.model,first:stats.first,
-      second:stats.second,hits:stats.hits,n:stats.n,ids:(stats.ids||[]).join(','),types:types};
+      second:stats.second,hits:stats.hits,doll:stats.dolls||0,n:stats.n,ids:(stats.ids||[]).join(','),types:types};
     return call(params).catch(function(){
       var q=load(KQ)||[];q.push(params);save(KQ,q.slice(-20));   // keep it for later
       return {ok:false,queued:true,error:'Couldn’t reach the leaderboard. Your score is saved on this device and will be sent next time.'};
@@ -1060,9 +1060,15 @@ body:not(.mode-board) .board{display:none}
   var mode=null,matchId=0,bag=[],stats;
   /* Scoring (Play): model choice right +1, question right first try +3, second try +1, each hit on the computer +5, win +10.
      How you fire comes from the question: first try = Aim, second try = Timing (8x), wrong twice = Fast timing (4x). */
-  var PTS={model:1,first:3,second:1,hit:5,win:10};
+  var PTS={model:1,first:3,second:1,hit:5,win:10,doll:5};
+  /* The Einstein doll (a nod to the doll that turns up in Pivot Interactives videos): our own drawing of a doll with wild
+     white hair, a mustache, a yellow sweater and gray trousers, drawn giant (DOLL_H = 4.5 m) so it reads on the field. At most DOLL_MAX times a match it wanders onto the field
+     between the tanks at the start of one of your turns (from turn 2, 35% chance; for sure by turn 5 if it hasn't yet) and
+     stays for two of your shots. A cow that hits it, or lands within 2 m of it, knocks it flying: +5 if it was yours.
+     The computer can knock it over too (no points), but doesn't aim for it. */
+  var DOLL_H=4.5,DOLL_MAX=2,doll=null,dollsShown=0;
   var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
-  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,win:0,byType:b};}
+  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,win:0,byType:b};}
   // question types come from a shuffled bag, so a match covers every type before any repeats
   function nextType(){
     if(!bag.length){bag=Object.keys(TNAMES);for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=bag[i];bag[i]=bag[j];bag[j]=t;}}
@@ -1110,7 +1116,7 @@ body:not(.mode-board) .board{display:none}
       {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
     ];
     trails=[[],[]];over=null;proj=null;boom=null;last='–';turnNo=0;
-    stats=newStats();bag=[];matchId++;$('endwrap').hidden=true;
+    stats=newStats();bag=[];matchId++;$('endwrap').hidden=true;doll=null;dollsShown=0;
     startPlayer();
   }
   function pivot(t){return {x:t.x,y:t.y+TH+POST};}
@@ -1129,18 +1135,27 @@ body:not(.mode-board) .board{display:none}
     return -1;
   }
   // one step of projectile motion; returns null while flying, or where/why it stopped
-  function step(p,h){
+  function step(p,h,plan){
     p.vy-=G*h;p.x+=p.vx*h;p.y+=p.vy*h;p.t+=h;
     var k=tankAt(p.x,p.y,p.t,p.owner);
     if(k>=0) return {x:p.x,y:p.y,tank:k};
+    if(!plan&&doll&&!doll.fly&&Math.abs(p.x-doll.x)<1.2&&p.y>=th(doll.x)-0.2&&p.y<=th(doll.x)+DOLL_H) return {x:p.x,y:p.y,doll:true};
     if(p.x<-3||p.x>WW+3||p.y<-5) return {x:p.x,y:p.y,out:true};
     if(p.x>=0&&p.x<=WW&&p.y<=th(p.x)) return {x:p.x,y:th(p.x)};
     return null;
   }
   function simulate(x,y,vx,vy,owner){
     var p={x:x,y:y,vx:vx,vy:vy,t:0,owner:owner},r;
-    while(p.t<14){r=step(p,0.01);if(r) return r;}
+    while(p.t<14){r=step(p,0.01,true);if(r) return r;}
     return {x:p.x,y:p.y,out:true};
+  }
+
+  function maybeDoll(force){
+    if(!force&&(doll||dollsShown>=DOLL_MAX||turnNo<2)) return false;
+    if(!force&&!(Math.random()<0.35||(dollsShown===0&&turnNo>=5))) return false;
+    var x;do{x=rand(25,75);}while(Math.abs(x-tanks[0].x)<8||Math.abs(x-tanks[1].x)<8);
+    doll={x:x,shots:2,fly:null};dollsShown++;
+    return true;
   }
 
   /* ---------- turns ---------- */
@@ -1148,7 +1163,8 @@ body:not(.mode-board) .board{display:none}
   function startPlayer(){
     if(mode!=='play'||!$('signwrap').hidden){shooter=0;phase='idle';sync();return;}   // the match starts once you're in Play
     turnNo++;shooter=0;phase='question';tanks[0].phi=-90*DEG;
-    say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.');
+    var newDoll=maybeDoll();
+    say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.'+(newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+' bonus points!':''));
     sync();
     var id=matchId;
     setTimeout(function(){
@@ -1204,6 +1220,13 @@ body:not(.mode-board) .board{display:none}
       var d=(r.x-foe.x)*me.dir;   // + means past the target
       msg=who+' missed: '+Math.abs(d).toFixed(1)+' m '+(d<0?'short':'long')+'.';
     }
+    var dollHit=doll&&!doll.fly&&!r.out&&(r.doll||Math.hypot(r.x-doll.x,r.y-(th(doll.x)+1.5))<2.2);
+    if(dollHit){
+      var away=doll.x>=r.x?1:-1;
+      doll.fly={t:0,x:doll.x,y:th(doll.x),vx:away*rand(5,8),vy:rand(13,17),rot:0,spin:away*rand(8,12)};
+      if(owner===0){stats.dolls++;stats.score+=PTS.doll;msg='Bonk! You hit the Einstein doll: +'+PTS.doll+'. '+(r.doll?'':msg);}
+      else msg='The computer knocked over the Einstein doll. '+(r.doll?'':msg);
+    }
     if(owner===0) last=msg;
     say(msg);phase='boom';sync();
   }
@@ -1217,6 +1240,7 @@ body:not(.mode-board) .board{display:none}
   }
   function endShot(){
     boom=null;
+    if(shooter===0&&doll&&!doll.fly&&--doll.shots<=0) doll=null;   // it wanders off
     var dead=tanks.filter(function(k){return k.hp<=0;});
     if(dead.length||(shooter===1&&turnNo>=TURNS)){finish();return;}
     if(shooter===0) startCpu(); else startPlayer();
@@ -1234,6 +1258,7 @@ body:not(.mode-board) .board{display:none}
       ['Questions right on the first try ('+st.first+')','+'+st.first*PTS.first],
       ['Questions right on the second try ('+st.second+')','+'+st.second*PTS.second],
       ['Hits on the computer ('+st.hits+')','+'+st.hits*PTS.hit],
+      ['Einstein doll bopped ('+st.dolls+')','+'+st.dolls*PTS.doll],
       ['Win bonus','+'+st.win*PTS.win]];
     var types=Object.keys(TNAMES).filter(function(k){return st.byType[k].n;}).map(function(k){var t=st.byType[k];
       return '<tr><td>'+TNAMES[k]+'</td><td>'+(t.first?t.first+' first try':'')+(t.first&&t.second?', ':'')+(t.second?t.second+' second try':'')+(!t.first&&!t.second?'not yet':'')+' (of '+t.n+')</td></tr>';}).join('');
@@ -1275,6 +1300,7 @@ body:not(.mode-board) .board{display:none}
   /* ---------- update ---------- */
   function update(dt){
     if(mode!=='play') return;
+    if(doll&&doll.fly){var f=doll.fly;f.t+=dt;f.vy-=G*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.spin*dt;if(f.t>3) doll=null;}
     if(phase==='aim'||phase==='armed'||phase==='cpu'){
       var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
       var phi1=phi0+t.dir*v/R*dt/slowNow();
@@ -1318,6 +1344,7 @@ body:not(.mode-board) .board{display:none}
     drawTrails();
     drawGround();
     tanks.forEach(drawTank);
+    if(doll) drawDoll();
     if(proj) drawStone(proj.x,proj.y);
     if(boom) drawBoom();
     drawCam();
@@ -1371,6 +1398,39 @@ body:not(.mode-board) .board{display:none}
   }
   // a cow on a sling: feet pointing out from the pivot (so it stands upright at the bottom), head facing the way it moves
   function slingCow(x,y,r,phi,dir){cow(x,y,r,-Math.PI/2-phi,dir<0);}
+  // the Einstein doll, feet at (X, Y) px, h px tall, turned by rot
+  function einstein(X,Y,h,rot){
+    var k=h/100,ink='#3a2f28';
+    ctx.save();ctx.translate(X,Y);ctx.rotate(rot||0);ctx.scale(k,k);
+    ctx.lineWidth=1.6/k*Math.min(1,k*2);ctx.strokeStyle=ink;ctx.lineJoin='round';
+    function rr(x,y,w,hh,c){ctx.beginPath();ctx.rect(x,y,w,hh);ctx.fillStyle=c;ctx.fill();ctx.stroke();}
+    function circ(x,y,r,c,stroke){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=c;ctx.fill();if(stroke)ctx.stroke();}
+    ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.ellipse(-8,-3,8,3.5,0,0,7);ctx.ellipse(8,-3,8,3.5,0,0,7);ctx.fill();     // shoes
+    rr(-12,-46,9,43,'#9aa0a6');rr(3,-46,9,43,'#9aa0a6');                                                                     // trousers
+    ctx.save();ctx.translate(-17,-76);ctx.rotate(0.18);rr(-7,0,8,28,'#e6c75c');ctx.restore();                              // arms
+    ctx.save();ctx.translate(17,-76);ctx.rotate(-0.18);rr(-1,0,8,28,'#e6c75c');ctx.restore();
+    circ(-23,-47,4,'#f0d2b4',true);circ(23,-47,4,'#f0d2b4',true);                                                         // hands
+    ctx.beginPath();ctx.moveTo(-17,-42);ctx.lineTo(-18,-72);ctx.quadraticCurveTo(0,-82,18,-72);ctx.lineTo(17,-42);ctx.closePath();
+    ctx.fillStyle='#e6c75c';ctx.fill();ctx.stroke();                                                                        // sweater
+    ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(-5,-78);ctx.lineTo(0,-70);ctx.lineTo(5,-78);ctx.closePath();ctx.fill(); // collar
+    // wild white hair: a spiky halo, widest at the sides
+    ctx.beginPath();
+    for(var i=0;i<=26;i++){var a=(-200+i*(220/26))*Math.PI/180,rad=(i%2?13:21)*(1+0.25*Math.abs(Math.cos(a)));
+      var hx=Math.cos(a)*rad,hy=-90+Math.sin(a)*rad*0.95;if(i)ctx.lineTo(hx,hy);else ctx.moveTo(hx,hy);}
+    ctx.closePath();ctx.fillStyle='#f7f7f5';ctx.fill();ctx.strokeStyle='#bdbdb6';ctx.stroke();
+    ctx.strokeStyle=ink;circ(0,-88,10,'#f0d2b4',true);                                                                     // head
+    ctx.fillStyle='#f7f7f5';ctx.strokeStyle='#bdbdb6';ctx.beginPath();ctx.ellipse(0,-83,7,3,0,0,7);ctx.fill();ctx.stroke();  // bushy mustache
+    ctx.beginPath();ctx.ellipse(-4,-93.5,3,1,0.2,0,7);ctx.ellipse(4,-93.5,3,1,-0.2,0,7);ctx.fill();ctx.strokeStyle=ink;      // eyebrows
+    ctx.fillStyle=ink;ctx.beginPath();ctx.arc(-3.5,-90,1.3,0,7);ctx.arc(3.5,-90,1.3,0,7);ctx.fill();                       // eyes
+    ctx.restore();
+  }
+  function drawDoll(){
+    var f=doll.fly,h=DOLL_H*S;
+    if(f){if(py(f.y)>-40) einstein(px(f.x),py(f.y),h,f.rot);return;}
+    var X=px(doll.x),Y=py(th(doll.x));
+    einstein(X,Y,h,0);
+    text('+'+PTS.doll,X,Y-h*1.25-4,13,col.accent,'center',true);
+  }
   function drawStone(x,y){
     var X=px(x),Y=py(y);
     if(Y<-4){   // above the top: show where it is and how high
@@ -1641,7 +1701,9 @@ body:not(.mode-board) .board{display:none}
   $('bShow').addEventListener('click',showBoard);
   $('bCode').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();showBoard();}});
   // test hook, only with ?lb=mock: SSDEBUG.end(true) ends the match now (true = you win)
-  if(SSLB.mock) window.SSDEBUG={end:function(win){if(win) tanks[1].hp=0;proj=null;boom=null;finish();}};
+  if(SSLB.mock) window.SSDEBUG={end:function(win){if(win) tanks[1].hp=0;proj=null;boom=null;finish();},
+    doll:function(){doll=null;maybeDoll(true);return doll.x;},
+    drop:function(x){$('qwrap').hidden=true;proj={x:x,y:th(x)+6,vx:0,vy:0,t:1,owner:0,trail:[[x,th(x)+6]]};shooter=0;phase='flight';}};
   if(SSLB.on()){$('boardCard').hidden=false;document.documentElement.style.setProperty('--ncards',3);SSLB.flush();}
 
   document.addEventListener('keydown',function(e){
