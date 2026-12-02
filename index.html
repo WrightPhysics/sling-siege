@@ -153,7 +153,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .menu .box{max-width:900px;width:100%}
 .menu h2{font-size:2rem;margin:0}
 .menu p{color:var(--muted);margin:6px 0 0;font-size:1.1rem}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}
+.cards{display:grid;grid-template-columns:repeat(var(--ncards,2),1fr);gap:16px;margin-top:22px}
 .card{text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;display:flex;flex-direction:column;gap:8px}
 .card:hover,.card:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 .card b{font-size:1.35rem;color:var(--accent)}
@@ -170,6 +170,29 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .tally{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;width:min(720px,100%)}
 body.mode-practice .stage>.floorwrap,body.mode-practice .bar{display:none}
 body:not(.mode-practice) .practice{display:none}
+/* sign-in, who's playing, leaderboard */
+.who{font-size:.9rem;color:var(--muted);white-space:nowrap}
+.who button{font:inherit;font-size:.85rem;color:var(--accent);background:none;border:0;padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
+.sign{max-width:520px}
+.sign h2{margin:0 0 6px}
+.sign label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.9rem;margin-top:10px}
+.sign select,.sign input,.boardbar select,.boardbar input{font:inherit;font-weight:400;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.sign .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.ok-t{color:var(--good)}
+.err{color:var(--acc);font-size:.92rem;min-height:1.2em;margin-top:8px}
+.linkbtn{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.lbt{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.lbt th{text-align:left;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:2px solid var(--line)}
+.lbt td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.lbt td.n{text-align:right;font-weight:700}
+.lbt tr.you td{background:color-mix(in srgb,var(--accent) 14%,transparent);font-weight:700}
+.board{flex:1;display:flex;flex-direction:column;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;overflow:auto}
+.boardbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.board .lbt{font-size:1.35rem}
+.board .lbt td{padding:9px 14px}
+.board h2{margin:0;font-size:1.6rem}
+body.mode-board .stage>.floorwrap,body.mode-board .bar{display:none}
+body:not(.mode-board) .board{display:none}
 /* end of match */
 .end h2{margin:0 0 4px;font-size:1.8rem}
 .end .big{font-size:2.6rem;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
@@ -193,11 +216,13 @@ body:not(.mode-practice) .practice{display:none}
     <p>Exam review for the unbalanced force (UbFPM) and central net force (CnFPM) particle models. How do you want to play?</p>
     <div class="cards">
       <button class="card" data-mode="play"><b>Play</b><span>Battle the computer’s tank. Before every shot you answer a physics question: right on the first try and you get to aim your release point; right on the second try and you have to time your release; wrong twice and the sling spins faster.</span><small>6 turns each · about 10 minutes · scored</small></button>
+      <button class="card" data-mode="board" id="boardCard" hidden><b>Leaderboard</b><span>Each class’s best scores, big enough to project. Needs the class code, or your teacher code for all classes.</span><small>Updates every 30 seconds</small></button>
       <button class="card" data-mode="practice"><b>Practice</b><span>Just the questions, one after another: which way ΣF, a and v point, picking the right FBD or VAD, v–t graphs, and solving with ΣF = ma. Pick a type to work on.</span><small>No battle · nothing recorded</small></button>
     </div>
   </div>
 </div>
 
+<div class="qwrap" id="signwrap" hidden><div class="qcard sign" id="signcard" role="dialog" aria-modal="true" aria-label="Who is playing?"></div></div>
 <div class="qwrap" id="endwrap" hidden><div class="qcard end" id="endcard" role="dialog" aria-modal="true" aria-label="Match over"></div></div>
 
 <div class="app">
@@ -205,9 +230,20 @@ body:not(.mode-practice) .practice{display:none}
     <div class="head">
       <h1>Sling Siege</h1>
       <div class="caption" id="caption" aria-live="polite"></div>
+      <span class="who" id="who" hidden></span>
       <button class="modebtn" id="changeMode">Change mode</button>
     </div>
     <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="Your sling tank on the left and the computer's tank on the right, across hilly ground. A sling cam at the top left shows your sling up close."></canvas></div>
+    <div class="board" id="board">
+      <div class="boardbar">
+        <h2 id="bTitle">Leaderboard</h2>
+        <select id="bCls" aria-label="Class"></select>
+        <input id="bCode" type="password" placeholder="class code" autocomplete="off" aria-label="Class code" size="12">
+        <button class="btn" id="bShow">Show</button>
+        <span class="hint" id="bMsg"></span>
+      </div>
+      <div id="bTable"></div>
+    </div>
     <div class="practice" id="practice">
       <div class="seg" id="pType" role="group" aria-label="Question type">
         <button data-t="any" aria-pressed="true">Any type</button><button data-t="dir" aria-pressed="false">Which way?</button><button data-t="fbd" aria-pressed="false">Pick the FBD</button><button data-t="vad" aria-pressed="false">Pick the VAD</button><button data-t="graph" aria-pressed="false">v–t graph</button><button data-t="solve" aria-pressed="false">Solve it</button>
@@ -924,6 +960,91 @@ body:not(.mode-practice) .practice{display:none}
 </script>
 
 <script>
+/* ======================================================================
+   Leaderboard client (phase 4). window.SSLB talks to the Apps Script web app in leaderboard.gs (see LEADERBOARD-SETUP.md)
+   with plain GET requests (no CORS preflight). Every call returns a Promise of the script's JSON ({ok, ...} or {ok:false, error}).
+   LEADERBOARD_URL empty = no leaderboard: the game works without names or saving.
+   ?lb=mock uses a pretend back end in this browser (localStorage) with made-up classes, for testing:
+   class codes "test2" (Period 2), "test5" (Period 5) and teacher code "teach" (All classes).
+   The signed-in player {cls, code, sid, name} is remembered in localStorage; a failed save is queued and retried.
+   ====================================================================== */
+(function(){
+  'use strict';
+  var LEADERBOARD_URL='https://script.google.com/macros/s/AKfycbz8EP_HUd1hMKhg2--hAefwF4rofMLWhEDpW4qJSB9r6UPewxE7wt7d6SZh6QmYIH1kow/exec';   // the Apps Script web app (leaderboard.gs)
+  var MOCK=/[?&]lb=mock\b/.test(location.search);
+  var KP='ss.player',KQ='ss.queue',KB='ss.board';
+  function load(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}}
+  function save(k,v){try{if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+
+  function on(){return !!LEADERBOARD_URL||MOCK;}
+  function call(params){
+    if(MOCK) return new Promise(function(res){setTimeout(function(){res(mock(params));},250);});
+    var u=LEADERBOARD_URL+'?'+new URLSearchParams(params).toString();
+    return fetch(u,{redirect:'follow'}).then(function(r){return r.json();});
+  }
+
+  /* ---------- pretend back end (same answers as leaderboard.gs) ---------- */
+  var MC=[{name:'Period 2',code:'test2'},{name:'Period 5',code:'test5'},{name:'All classes',code:'teach'}];
+  var MR={'Period 2':['Ada Lovelace','Isaac Newton','Marie Curie','Emmy Noether','Lise Meitner'],'Period 5':['Galileo Galilei','Chien-Shiung Wu','Richard Feynman','Ana Rivera','Ana Robles']};
+  function mStudents(cls){
+    var l=(MR[cls]||[]).map(function(n){var p=n.split(' ');return {id:'m'+btoa(cls+n).replace(/=/g,'').slice(-10),first:p[0],last:p.slice(1).join(' ')};});
+    l.forEach(function(s){s.name=s.first+' '+s.last[0]+'.';});
+    var c={};l.forEach(function(s){c[s.name]=(c[s.name]||0)+1;});
+    l.forEach(function(s){if(c[s.name]>1) s.name=s.first+' '+s.last.slice(0,3)+'.';});
+    return l.map(function(s){return {id:s.id,name:s.name};}).sort(function(a,b){return a.name.localeCompare(b.name);});
+  }
+  function mCheck(cls,code){var c=MC.filter(function(c){return c.name.toLowerCase()===String(cls||'').trim().toLowerCase();})[0];return c&&c.code===String(code||'').trim().toLowerCase()?c.name:null;}
+  function mBest(cls){
+    var rows=load('ss.mock.scores')||[],best={};
+    rows.forEach(function(r){if(cls!=='All classes'&&r.cls!==cls) return;var b=best[r.sid]||(best[r.sid]={id:r.sid,name:r.name,cls:r.cls,score:-1,t:0,games:0});b.games++;if(r.score>b.score){b.score=r.score;b.t=r.t;}});
+    var l=Object.keys(best).map(function(k){return best[k];}).sort(function(a,b){return b.score-a.score||a.t-b.t;});
+    l.forEach(function(r,i){r.rank=i&&r.score===l[i-1].score?l[i-1].rank:i+1;});
+    return l;
+  }
+  function mStrip(l,me){return l.slice(0,25).map(function(r){return {rank:r.rank,name:r.name,cls:r.cls,score:r.score,games:r.games,you:r.id===me};});}
+  function mock(p){
+    if(p.action==='classes') return {ok:true,classes:MC.filter(function(c){return c.name!=='All classes';}).map(function(c){return c.name;})};
+    var cls=mCheck(p.cls,p.code);
+    if(!cls) return {ok:false,error:'That class code is not right.'};
+    if(p.action==='roster') return cls==='All classes'?{ok:false,error:'That class code is not right.'}:{ok:true,cls:cls,students:mStudents(cls)};
+    if(p.action==='board') return {ok:true,cls:cls,all:cls==='All classes',board:mStrip(mBest(cls),null)};
+    if(p.action==='submit'){
+      var st=mStudents(cls).filter(function(s){return s.id===p.sid;})[0];
+      if(!st) return {ok:false,error:'That name is not on the class roster.'};
+      var sc=parseInt(p.score,10);if(!(sc>=0&&sc<=49)) return {ok:false,error:'That score is not possible.'};
+      var rows=load('ss.mock.scores')||[];rows.push({t:Date.now(),cls:cls,sid:st.id,name:st.name,score:sc});save('ss.mock.scores',rows);
+      var b=mBest(cls),me=b.filter(function(r){return r.id===st.id;})[0];
+      return {ok:true,cls:cls,name:st.name,best:me.score,rank:me.rank,of:b.length,board:mStrip(b,st.id)};
+    }
+    return {ok:false,error:'Unknown action.'};
+  }
+
+  /* ---------- API ---------- */
+  function player(){return load(KP);}
+  function setPlayer(p){save(KP,p);}
+  function submit(stats){
+    var p=player();if(!p) return Promise.resolve({ok:false,error:'Not signed in.'});
+    var t=stats.byType,types=Object.keys(t).map(function(k){return k+':'+t[k].first+'/'+t[k].second+'/'+t[k].n;}).join(',');
+    var params={action:'submit',cls:p.cls,code:p.code,sid:p.sid,score:stats.score,won:stats.win?1:0,model:stats.model,first:stats.first,
+      second:stats.second,hits:stats.hits,n:stats.n,ids:(stats.ids||[]).join(','),types:types};
+    return call(params).catch(function(){
+      var q=load(KQ)||[];q.push(params);save(KQ,q.slice(-20));   // keep it for later
+      return {ok:false,queued:true,error:'Couldn’t reach the leaderboard. Your score is saved on this device and will be sent next time.'};
+    });
+  }
+  // send any queued scores (each one once; a refusal from the script is dropped, a network failure is kept)
+  function flush(){
+    var q=load(KQ)||[];if(!q.length||!on()) return Promise.resolve(0);
+    save(KQ,[]);var kept=[],sent=0;
+    return q.reduce(function(pr,params){return pr.then(function(){return call(params).then(function(r){if(r&&r.ok) sent++;}).catch(function(){kept.push(params);});});},Promise.resolve())
+      .then(function(){if(kept.length) save(KQ,(load(KQ)||[]).concat(kept));return sent;});
+  }
+  window.SSLB={on:on,mock:MOCK,call:call,player:player,setPlayer:setPlayer,submit:submit,flush:flush,
+    boardPrefs:function(v){if(v!==undefined) save(KB,v);return load(KB);}};
+})();
+</script>
+
+<script>
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id);};
@@ -1034,6 +1155,7 @@ body:not(.mode-practice) .practice{display:none}
   /* ---------- turns ---------- */
   // a player turn starts with a question; its result decides how this shot is fired
   function startPlayer(){
+    if(mode!=='play'||!$('signwrap').hidden){shooter=0;phase='idle';sync();return;}   // the match starts once you're in Play
     turnNo++;shooter=0;phase='question';tanks[0].phi=-90*DEG;
     say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.');
     sync();
@@ -1113,7 +1235,6 @@ body:not(.mode-practice) .practice{display:none}
     over=a>b?'You win!':b>a?'The computer wins.':'A draw.';
     if(a>b){stats.win=1;stats.score+=PTS.win;}
     phase='over';say(over+' Your score: '+stats.score+'.');sync();
-    // phase 4: the leaderboard will receive stats here
     setTimeout(function(){if(phase==='over') showEnd();},900);
   }
   function showEnd(){
@@ -1129,10 +1250,12 @@ body:not(.mode-practice) .practice{display:none}
       '<div class="big">'+st.score+' points</div>'+
       '<table>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('')+'</table>'+
       '<div class="label">By question type</div><table>'+types+'</table>'+
+      '<div id="lbBox"></div>'+
       '<div class="hint">Question IDs this match: '+(st.ids||[]).join(', ')+'</div>'+
       '<div class="row"><button class="btn" id="endAgain">Play again</button><button class="btn ghost" id="endMenu">Change mode</button></div>';
     $('endwrap').hidden=false;$('endAgain').focus();
     $('endAgain').onclick=function(){$('endwrap').hidden=true;newMatch();};
+    lbAfterMatch();
     $('endMenu').onclick=function(){$('endwrap').hidden=true;showMenu();};
   }
 
@@ -1391,17 +1514,23 @@ body:not(.mode-practice) .practice{display:none}
   $('fire').addEventListener('click',fire);
   $('newMatch').addEventListener('click',newMatch);
   /* ---------- modes: start screen, Play, Practice (?mode=play|practice) ---------- */
-  function setUrl(q){try{history.replaceState(null,'',location.pathname+q);}catch(e){}}   // not allowed from file:/data: previews
+  function setUrl(q){   // keeps ?lb=mock while testing
+    if(SSLB.mock) q=(q?q+'&':'?')+'lb=mock';
+    try{history.replaceState(null,'',location.pathname+q);}catch(e){}
+  }   // not allowed from file:/data: previews
   function showMenu(){
-    mode=null;matchId++;$('qwrap').hidden=true;$('endwrap').hidden=true;
-    document.body.classList.remove('mode-practice');
+    mode=null;matchId++;$('qwrap').hidden=true;$('endwrap').hidden=true;$('signwrap').hidden=true;stopBoard();
+    document.body.classList.remove('mode-practice');document.body.classList.remove('mode-board');
     $('menu').hidden=false;setUrl('');
     var c=document.querySelector('.card');if(c) c.focus();
   }
   function enterMode(m,noAuto){
     mode=m;$('menu').hidden=true;setUrl('?mode='+m);
     document.body.classList.toggle('mode-practice',m==='practice');
-    if(m==='play'){fit();newMatch();}
+    document.body.classList.toggle('mode-board',m==='board');
+    stopBoard();showWho();
+    if(m==='board'){say('Leaderboard');openBoard();return;}
+    if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest) signIn(function(){newMatch();}); else newMatch();}
     else{say('Practice: questions only. Nothing is recorded.');pShow();if(!noAuto) practiceNext();}
   }
   var pType='any',pStats=newStats();
@@ -1427,9 +1556,106 @@ body:not(.mode-practice) .practice{display:none}
   $('pGo').addEventListener('click',function(){practiceId($('pId').value);});
   $('pId').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();practiceId($('pId').value);}});
   document.querySelectorAll('#pType button').forEach(function(b){b.addEventListener('click',function(){pType=b.dataset.t;pShow();});});
+  /* ---------- leaderboard: sign-in, saving, board (the client is window.SSLB) ---------- */
+  var guest=false,boardTimer=null;
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function showWho(){
+    var p=SSLB.on()&&SSLB.player();
+    $('who').hidden=!(p||guest)||mode!=='play';
+    $('who').innerHTML=p?'Playing as <b>'+esc(p.name)+'</b> · '+esc(p.cls)+'<button id="notMe">Not you?</button>'
+      :'Playing without saving<button id="notMe">Sign in</button>';
+    var b=$('notMe');if(b) b.onclick=function(){SSLB.setPlayer(null);guest=false;showWho();signIn(function(){newMatch();});};
+  }
+  // who is playing: class -> code -> name; remembered on this device
+  function signIn(then){
+    var c=$('signcard');
+    c.innerHTML='<h2>Who’s playing?</h2><div class="hint">Your score goes on your class leaderboard. You only do this once on this device.</div>'+
+      '<label>Class<select id="sCls"><option value="">Loading…</option></select></label>'+
+      '<label>Class code<input id="sCode" autocomplete="off" spellcheck="false" placeholder="from your teacher"></label>'+
+      '<div class="row"><button class="btn" id="sFind">Find my name</button></div>'+
+      '<label id="sNameL" hidden>Your name<select id="sName"></select></label>'+
+      '<div class="err" id="sErr"></div>'+
+      '<div class="row"><button class="btn big" id="sGo" hidden>Start playing</button><button class="linkbtn" id="sGuest">Play without saving my score</button></div>';
+    $('signwrap').hidden=false;
+    SSLB.call({action:'classes'}).then(function(r){
+      if(!r.ok) throw new Error(r.error);
+      $('sCls').innerHTML=(r.classes.length>1?'<option value="">Pick your class</option>':'')+r.classes.map(function(n){return '<option>'+esc(n)+'</option>';}).join('');
+      if(r.classes.length===1) $('sCode').focus(); else $('sCls').focus();
+    }).catch(function(){$('sErr').textContent='Can’t reach the leaderboard right now. You can still play without saving.';});
+    var roster=null;
+    function find(){
+      $('sErr').textContent='';
+      if(!$('sCls').value){$('sErr').textContent='Pick your class first.';return;}
+      $('sFind').disabled=true;
+      SSLB.call({action:'roster',cls:$('sCls').value,code:$('sCode').value}).then(function(r){
+        $('sFind').disabled=false;
+        if(!r.ok){$('sErr').textContent=r.error;return;}
+        roster=r;
+        $('sName').innerHTML='<option value="">Pick your name</option>'+r.students.map(function(s){return '<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>';}).join('');
+        $('sNameL').hidden=false;$('sGo').hidden=false;$('sName').focus();
+      }).catch(function(){$('sFind').disabled=false;$('sErr').textContent='Can’t reach the leaderboard right now.';});
+    }
+    $('sFind').onclick=find;
+    $('sCode').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();find();}};
+    $('sGo').onclick=function(){
+      var id=$('sName').value;if(!id){$('sErr').textContent='Pick your name.';return;}
+      var st=roster.students.filter(function(s){return s.id===id;})[0];
+      SSLB.setPlayer({cls:roster.cls,code:$('sCode').value.trim(),sid:id,name:st.name});
+      $('signwrap').hidden=true;guest=false;showWho();then();
+    };
+    $('sGuest').onclick=function(){$('signwrap').hidden=true;guest=true;showWho();then();};
+  }
+  function boardTable(list,showCls){
+    if(!list.length) return '<div class="hint">No scores yet.</div>';
+    return '<table class="lbt"><tr><th>#</th><th>Name</th>'+(showCls?'<th>Class</th>':'')+'<th>Best score</th><th>Games</th></tr>'+
+      list.map(function(r){return '<tr'+(r.you?' class="you"':'')+'><td>'+r.rank+'</td><td>'+esc(r.name)+(r.you?' (you)':'')+'</td>'+(showCls?'<td>'+esc(r.cls)+'</td>':'')+
+        '<td class="n">'+r.score+'</td><td class="n">'+r.games+'</td></tr>';}).join('')+'</table>';
+  }
+  // after a match: save the score and show the class's top 5
+  function lbAfterMatch(){
+    var box=$('lbBox');if(!box||!SSLB.on()) return;
+    if(!SSLB.player()){box.innerHTML='<div class="hint">Not saved: you played without signing in.</div>';return;}
+    box.innerHTML='<div class="hint">Saving your score…</div>';
+    SSLB.submit(stats).then(function(r){
+      if(!r.ok){box.innerHTML='<div class="err">'+esc(r.error)+'</div>';return;}
+      box.innerHTML='<div><b class="ok-t">Saved ✓</b> Your best: <b>'+r.best+'</b> · #'+r.rank+' of '+r.of+' in '+esc(r.cls)+'</div>'+
+        boardTable(r.board.slice(0,5).concat(r.board.slice(5).filter(function(x){return x.you;})),false);
+    });
+  }
+  // Leaderboard mode: class + code, a big table, refreshed every 30 s
+  function openBoard(){
+    var pref=SSLB.boardPrefs()||{},pl=SSLB.player();
+    $('bTable').innerHTML='';$('bMsg').textContent='';
+    if(!SSLB.on()){$('bTable').innerHTML='<div class="hint">The leaderboard isn’t set up yet (see LEADERBOARD-SETUP.md).</div>';return;}
+    SSLB.call({action:'classes'}).then(function(r){
+      if(!r.ok) throw new Error(r.error);
+      $('bCls').innerHTML=r.classes.concat(r.classes.length>1?['All classes']:[]).map(function(n){return '<option>'+esc(n)+'</option>';}).join('');
+      var cls=pref.cls||(pl&&pl.cls)||(r.classes.length===1?r.classes[0]:''),code=pref.code||(pl&&pl.code);
+      if(cls){$('bCls').value=cls;$('bCode').value=code||'';if(code) showBoard(); else $('bCode').focus();}
+    }).catch(function(){$('bMsg').textContent='Can’t reach the leaderboard right now.';});
+  }
+  function showBoard(){
+    stopBoard();
+    var cls=$('bCls').value,code=$('bCode').value.trim();
+    SSLB.call({action:'board',cls:cls,code:code}).then(function(r){
+      if(!r.ok){$('bMsg').textContent=r.error;$('bTable').innerHTML='';return;}
+      SSLB.boardPrefs({cls:cls,code:code});
+      $('bTitle').textContent=r.cls;
+      $('bTable').innerHTML=boardTable(r.board,r.all);
+      $('bMsg').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+      if(mode==='board') boardTimer=setTimeout(showBoard,30000);
+    }).catch(function(){$('bMsg').textContent='Can’t reach the leaderboard right now.';if(mode==='board') boardTimer=setTimeout(showBoard,30000);});
+  }
+  function stopBoard(){if(boardTimer){clearTimeout(boardTimer);boardTimer=null;}}
+  $('bShow').addEventListener('click',showBoard);
+  $('bCode').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();showBoard();}});
+  // test hook, only with ?lb=mock: SSDEBUG.end(true) ends the match now (true = you win)
+  if(SSLB.mock) window.SSDEBUG={end:function(win){if(win) tanks[1].hp=0;proj=null;boom=null;finish();}};
+  if(SSLB.on()){$('boardCard').hidden=false;document.documentElement.style.setProperty('--ncards',3);SSLB.flush();}
+
   document.addEventListener('keydown',function(e){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
-    if(!$('qwrap').hidden||!$('endwrap').hidden||!$('menu').hidden||mode!=='play') return;
+    if(!$('qwrap').hidden||!$('endwrap').hidden||!$('signwrap').hidden||!$('menu').hidden||mode!=='play') return;
     if(e.key===' '){if(e.target.tagName==='INPUT') return;e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();fire();}
     else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&canAim()&&e.target.tagName!=='INPUT'){
       e.preventDefault();var d=(e.shiftKey?5:1)*DEG;marker=norm(marker+(e.key==='ArrowLeft'?d:-d));sync();
@@ -1460,7 +1686,7 @@ body:not(.mode-practice) .practice{display:none}
   newMatch();fit();
   var wantQ=(location.search.match(/[?&]q=([\w-]+)/)||[])[1];
   if(wantQ&&window.SSQ.parseId(wantQ)){enterMode('practice',true);$('pId').value=wantQ;practiceId(wantQ);}
-  else if(want==='play'||want==='practice') enterMode(want); else showMenu();
+  else if(want==='play'||want==='practice'||(want==='board'&&SSLB.on())) enterMode(want); else showMenu();
   requestAnimationFrame(loop);
 })();
 </script>
