@@ -27,6 +27,7 @@
   --stone:#4a4f5c;
   --cpu:#6b5a4a;         /* computer tank */
   --boom:#f2c12e;
+  --good:#0a7d55;
   --font: "Source Sans 3", "Atkinson Hyperlegible", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   color-scheme: light;
 }
@@ -34,14 +35,14 @@
   :root:not([data-theme="light"]){
     --bg:#0e1220; --panel:#171c2e; --floor:#121728; --ink:#eef1f8; --muted:#9aa4bb;
     --line:#2c3450; --accent:#7f9cff; --accent-ink:#0b1020; --vel:#3fd6a0; --net:#ffa040; --acc:#ff5c5c;
-    --ground:#2b3a26; --ground-edge:#6f8f55; --stone:#c3c8d4; --cpu:#c9a98a; --boom:#ffd54a;
+    --ground:#2b3a26; --ground-edge:#6f8f55; --stone:#c3c8d4; --cpu:#c9a98a; --boom:#ffd54a; --good:#3fd6a0;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0e1220; --panel:#171c2e; --floor:#121728; --ink:#eef1f8; --muted:#9aa4bb;
   --line:#2c3450; --accent:#7f9cff; --accent-ink:#0b1020; --vel:#3fd6a0; --net:#ffa040; --acc:#ff5c5c;
-  --ground:#2b3a26; --ground-edge:#6f8f55; --stone:#c3c8d4; --cpu:#c9a98a; --boom:#ffd54a;
+  --ground:#2b3a26; --ground-edge:#6f8f55; --stone:#c3c8d4; --cpu:#c9a98a; --boom:#ffd54a; --good:#3fd6a0;
   color-scheme: dark;
 }
 *{box-sizing:border-box}
@@ -79,6 +80,73 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--vel);outline-of
 input[type=range]{width:100%;accent-color:var(--accent)}
 .hint{font-size:.85rem;color:var(--muted)}
 .test{border:1.5px dashed var(--line);border-radius:10px;padding:10px}
+.test select{font:inherit;font-size:.85rem;padding:5px;border:1.5px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);flex:1;min-width:0}
+/* question card */
+.qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(2px)}
+.qcard{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:min(1040px,100%);max-height:100%;overflow:auto;padding:16px 18px}
+.q-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:1.15rem}
+.q-tag{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent);border-radius:6px;padding:3px 8px}
+.q-body{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px}
+.q-left p{margin:0 0 8px}
+.q-left .key{color:var(--muted);font-size:.85rem}
+.q-left svg{max-width:100%;height:auto;display:block;background:var(--floor);border:1px solid var(--line);border-radius:8px}
+.q-left .mini{margin-top:8px}
+.q-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.q-step{display:flex;flex-direction:column;gap:8px}
+.q-prompt{margin:0;font-size:1.05rem;font-weight:700}
+.q-models{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.q-models .btn{display:flex;flex-direction:column;align-items:center;gap:2px}
+.q-models .btn span{font-weight:400;font-size:.85rem}
+.btn.right,.q-choice.right{border-color:var(--good)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 35%,transparent);opacity:1!important}
+.btn.wrong,.q-choice.wrong{border-color:var(--acc)!important;opacity:.55}
+.q-fb{font-size:.95rem}
+.q-fb .ok{color:var(--good)} .q-fb .no{color:var(--acc)}
+.q-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.q-choice{position:relative;font:inherit;background:var(--floor);border:2px solid var(--line);border-radius:10px;padding:4px;cursor:pointer;color:var(--ink)}
+.q-choice:hover:not(:disabled){border-color:var(--accent)}
+.q-choice:disabled{cursor:default}
+.q-choice>span{position:absolute;left:8px;top:6px;font-weight:700;color:var(--muted)}
+.q-choice svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.q-dial{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.q-dial svg{background:var(--floor);border:1px solid var(--line);border-radius:50%}
+.dial-b{cursor:pointer;outline:none}
+.dial-b .hit{stroke:transparent;stroke-width:22}
+.dial-b:hover line:not(.hit),.dial-b:focus line:not(.hit){stroke-width:6!important}
+.dial-b.wrong{opacity:.2}
+.dial-b.right .hit{stroke:color-mix(in srgb,var(--good) 30%,transparent)}
+.dial-b.locked{cursor:default}
+.dial-c{fill:var(--ink)}
+.q-num{display:flex;align-items:center;gap:8px}
+.q-num input{font:inherit;font-size:1.1rem;width:140px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.sol{border-left:3px solid var(--good);padding:6px 10px;font-size:.95rem;background:var(--floor);display:flex;flex-direction:column;gap:4px}
+details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9rem}
+#qDone{align-self:flex-start;min-width:160px}
+/* diagrams */
+.diag .fv line,.diag .fv path{stroke:var(--ink);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.diag .lbl{fill:var(--ink);font-family:var(--font)}
+.diag .lbl-net{fill:var(--net);font-family:var(--font)}
+.diag .net line{stroke:var(--net)} .diag .net polygon{fill:var(--net)}
+.diag .acc line{stroke:var(--acc)} .diag .acc polygon{fill:var(--acc)}
+.diag .vel line{stroke:var(--vel)} .diag .vel polygon{fill:var(--vel)}
+.diag .dotc{fill:var(--ink)}
+.diag .ref,.sketch .ref{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:5 4;opacity:.7}
+.diag .ring{fill:none;stroke:var(--net);stroke-width:3}
+.sketch .path{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-dasharray:6 5}
+.sketch .path-head{fill:var(--muted)}
+.sketch .rope{stroke:var(--ink);stroke-width:2}
+.sketch .pivot,.sketch .wheel{fill:var(--ink)}
+.sketch .obj{fill:var(--line);stroke:var(--ink);stroke-width:1.5}
+.sketch .win{fill:var(--panel)}
+.sketch .pig{fill:#f6b8c4;stroke:var(--ink);stroke-width:1.5}
+.sketch .earth{fill:color-mix(in srgb,var(--accent) 30%,transparent);stroke:var(--accent)}
+.sketch .ground{fill:var(--ground);stroke:var(--ground-edge);stroke-width:2}
+.sketch .road{stroke:var(--ink);stroke-width:2.5}
+.sketch .ang{fill:none;stroke:var(--muted);stroke-width:1.5}
+.sketch .sk-txt{fill:var(--muted);font-family:var(--font)}
+.sketch .grid{stroke:var(--line);stroke-width:1}
+.sketch .axis{stroke:var(--ink);stroke-width:2}
+.sketch .vt{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round}
+@media (max-width:760px){.q-body{grid-template-columns:1fr}}
 @media (max-width:1000px){
   html,body{height:auto}
   .app{height:auto}
@@ -122,6 +190,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <button data-m="fast" aria-pressed="false">Fast timing</button>
       </div>
       <div class="hint">Later: right 1st try = Aim, right 2nd try = Timing (8× slow motion), wrong twice = Fast timing (4×).</div>
+      <div class="label">Test: questions</div>
+      <div class="row">
+        <select id="qType" aria-label="Question type"><option value="any">Any type</option><option value="dir">Which way?</option><option value="fbd">Pick the FBD</option><option value="vad">Pick the VAD</option><option value="graph">v–t graph</option><option value="solve">Solve it</option></select>
+        <button class="btn" id="tryQ">Try one</button>
+      </div>
     </div>
 
     <div class="group">
@@ -130,6 +203,663 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     </div>
   </section>
 </div>
+
+<div class="qwrap" id="qwrap" hidden><div class="qcard" id="qcard" role="dialog" aria-modal="true" aria-label="Question"></div></div>
+
+<script>
+/* ======================================================================
+   Question engine (phase 2). window.SSQ.open(type, onDone) shows one question in a card.
+   type: 'dir' | 'fbd' | 'vad' | 'graph' | 'solve' | 'any'.
+   Step 1 is always the model: UbFPM (changing speed) or CnFPM (changing direction); a wrong pick costs no attempt.
+   Step 2 is the question, with two attempts. onDone({type, model:true|false, tries:1|2|0}) (0 = wrong twice).
+   Scenarios are generated with random values (g = 10 N/kg). Physics vectors are [x, y] with y up;
+   SVG drawing flips y. Diagrams follow ../FBD-VAD-rules.md: Type-On-By names, wright-vector heads on forces,
+   a filled head on ΣF (orange), VADs head to tail, "ends where it started" for ΣF = 0.
+   ====================================================================== */
+(function(){
+  'use strict';
+  var g=10;
+  var $=function(id){return document.getElementById(id);};
+
+  /* ---------- small helpers ---------- */
+  function rnd(a,b,step){var n=Math.round((a+Math.random()*(b-a))/step)*step;return +n.toFixed(4);}
+  function pick(a){return a[Math.floor(Math.random()*a.length)];}
+  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function num(x){return (+x.toFixed(4)).toString();}                       // a given value as typed
+  function ans(x){var a=Math.abs(x);return a>=1000?x.toFixed(0):a>=1?x.toFixed(1):x.toFixed(2);}  // a result (to the tenth)
+  function r1(n){return (Math.round(n*10)/10).toString();}
+  function F(sub){return '<i>F</i><sub>'+sub+'</sub>';}
+  var SF='Σ<i>F</i>',AV='<i>a</i>',VV='<i>v</i>';
+  function unit(v){var L=Math.hypot(v[0],v[1])||1;return [v[0]/L,v[1]/L];}
+  function dot(a,b){return a[0]*b[0]+a[1]*b[1];}
+  function sumOf(fs){var s=[0,0];fs.forEach(function(f){s[0]+=f.d[0]*f.mag;s[1]+=f.d[1]*f.mag;});return s;}
+  var D2=Math.PI/180;
+
+  /* ---------- SVG drawing ---------- */
+  // wright vector: round-capped shaft and two curled barbs (as in physics-force-vad-solve); screen coords
+  function wArrow(x1,y1,x2,y2,w,cls){
+    var dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux;
+    var hl=7*w*0.6,hw=2.5*w*0.6,k=Math.min(1,L*0.6/hl);hl*=k;hw*=k;
+    var tx=x2-ux*w/2,ty=y2-uy*w/2,sx=x1+ux*w/2,sy=y1+uy*w/2;
+    function pt(a,b){return r1(tx+ux*a*hl+nx*b*hw)+','+r1(ty+uy*a*hl+ny*b*hw);}
+    function barb(sd){return 'M'+pt(-1,sd)+' C'+pt(-0.81,0.6*sd)+' '+pt(-0.3,0.2*sd)+' '+r1(tx)+','+r1(ty);}
+    return '<g class="'+(cls||'fv')+'" style="stroke-width:'+w+'"><line x1="'+r1(sx)+'" y1="'+r1(sy)+'" x2="'+r1(tx)+'" y2="'+r1(ty)+'"/>'+
+      '<path d="'+barb(1)+' '+barb(-1)+'"/></g>';
+  }
+  // filled (LaTeX-style) head, for ΣF and the dial's v / a
+  function fArrow(x1,y1,x2,y2,w,cls){
+    var dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,nx=-uy,ny=ux,hl=Math.min(4.5*w,L*0.6),hw=1.7*w;
+    var bx=x2-ux*hl,by=y2-uy*hl;
+    return '<g class="'+cls+'"><line x1="'+r1(x1)+'" y1="'+r1(y1)+'" x2="'+r1(bx+ux*1)+'" y2="'+r1(by+uy*1)+'" style="stroke-width:'+w+'"/>'+
+      '<polygon points="'+r1(x2)+','+r1(y2)+' '+r1(bx+nx*hw)+','+r1(by+ny*hw)+' '+r1(bx-nx*hw)+','+r1(by-ny*hw)+'"/></g>';
+  }
+  function anchorFor(ux){return ux>0.35?'start':ux<-0.35?'end':'middle';}
+  // a force label: F with a subscript; sub 'c' and 'motion' are the made-up forces students invent
+  function fLabel(sub,x,y,ux,size,cls){
+    return '<text class="'+(cls||'lbl')+'" x="'+r1(x)+'" y="'+r1(y)+'" text-anchor="'+anchorFor(ux)+'" dominant-baseline="middle" font-size="'+(size||17)+'">'+
+      '<tspan font-style="italic">F</tspan><tspan dy="0.35em" font-size="70%">'+sub+'</tspan></text>';
+  }
+  function sfLabel(x,y,ux,size){
+    return '<text class="lbl-net" x="'+r1(x)+'" y="'+r1(y)+'" text-anchor="'+anchorFor(ux)+'" dominant-baseline="middle" font-size="'+(size||17)+'" font-weight="700">Σ<tspan font-style="italic">F</tspan></text>';
+  }
+  function svg(w,h,inner,cls){return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" class="'+(cls||'')+'" role="img">'+inner+'</svg>';}
+
+  // FBD: dot at the center, every arrow from the dot's center, lengths in proportion (shortest 22 px), dashed surface line
+  function fbdSVG(forces,o){
+    o=o||{};var W=o.w||230,H=o.h||200,cx=W/2,cy=H/2,big=0,out='';
+    forces.forEach(function(f){big=Math.max(big,f.mag);});
+    var Lmax=Math.min(W,H)/2-30;
+    if(o.surface!==undefined&&o.surface!==null){
+      var a=o.surface*D2,sx=Math.cos(a)*(W/2-8),sy=-Math.sin(a)*(W/2-8);
+      out+='<line class="ref" x1="'+r1(cx-sx)+'" y1="'+r1(cy-sy)+'" x2="'+r1(cx+sx)+'" y2="'+r1(cy+sy)+'"/>';
+    }
+    forces.forEach(function(f,i){
+      var u=unit(f.d),L=Math.max(22,Lmax*f.mag/big),ox=0,oy=0;
+      // same-direction collinear forces: side by side with a small offset
+      forces.forEach(function(h,j){if(j!==i&&dot(unit(h.d),u)>0.99){var s=j<i?1:-1;ox+=-u[1]*5*s;oy+=u[0]*5*s;}});
+      var x1=cx+ox,y1=cy-oy,x2=x1+u[0]*L,y2=y1-u[1]*L;
+      out+=wArrow(x1,y1,x2,y2,2.6,f.fake?'fv fake':'fv');
+      var lx=x2+u[0]*12+(ox?Math.sign(ox)*6:0),ly=y2-u[1]*12;
+      out+=fLabel(f.sub,lx,ly,u[0]+(ox?Math.sign(ox)*0.5:0),17);
+    });
+    out+='<circle class="dotc" cx="'+cx+'" cy="'+cy+'" r="7"/>';
+    return svg(W,H,out,'diag');
+  }
+
+  // VAD: head to tail (greedy order so consecutive arrows are not collinear when possible); ΣF orange from the first tail
+  // to the last head; all-collinear VADs are drawn side by side; variant 'closed' = ends where it started (ring, ΣF = 0)
+  function vadSVG(forces,o){
+    o=o||{};var W=o.w||230,H=o.h||200;
+    var order=[],left=forces.slice(),cur=left.splice(0,1)[0];order.push(cur);
+    while(left.length){
+      var best=0,bs=9;left.forEach(function(f,i){var s=Math.abs(dot(unit(f.d),unit(cur.d)));if(s<bs-1e-6){bs=s;best=i;}});
+      cur=left.splice(best,1)[0];order.push(cur);
+    }
+    var pts=[[0,0]];order.forEach(function(f){var p=pts[pts.length-1];pts.push([p[0]+f.d[0]*f.mag,p[1]+f.d[1]*f.mag]);});
+    var end=pts[pts.length-1],sum=o.sum||[end[0],end[1]];
+    var collinear=order.every(function(f){return Math.abs(dot(unit(f.d),unit(order[0].d)))>0.99;});
+    var xs=pts.map(function(p){return p[0];}),ys=pts.map(function(p){return p[1];});
+    xs.push(sum[0]);ys.push(sum[1]);
+    var minx=Math.min.apply(null,xs),maxx=Math.max.apply(null,xs),miny=Math.min.apply(null,ys),maxy=Math.max.apply(null,ys);
+    // a narrow VAD (one dimension under 60% of the other) is stretched to 60%, but only when every force
+    // is horizontal or vertical, so no angle is distorted (FBD-VAD rules: lengths in proportion unless too narrow)
+    var wx=maxx-minx,wy=maxy-miny,sx=1,sy=1;
+    var axis=forces.every(function(f){return Math.abs(f.d[0])<1e-9||Math.abs(f.d[1])<1e-9;});
+    if(axis&&wx>1e-9&&wy>1e-9){if(wx<0.6*wy) sx=0.6*wy/wx; else if(wy<0.6*wx) sy=0.6*wx/wy;}
+    var span=Math.max(wx*sx,wy*sy)||1,k=(Math.min(W,H)-80)/span;
+    var ox=W/2-(minx+maxx)/2*k*sx,oy=H/2+(miny+maxy)/2*k*sy;
+    function P(p){return [ox+p[0]*k*sx,oy-p[1]*k*sy];}
+    var u0=unit(order[0].d),perp=[-u0[1],u0[0]],out='',labels=[];
+    var cen=[0,0];pts.forEach(function(p){cen[0]+=p[0]/pts.length;cen[1]+=p[1]/pts.length;});
+    // labels go on the outside: the side of each arrow away from the VAD's center (alternating for collinear VADs)
+    function outSide(a,b,n,i){if(collinear) return i%2?1:-1;var m=[(a[0]+b[0])/2-cen[0],(a[1]+b[1])/2-cen[1]];return dot(n,m)>=0?1:-1;}
+    order.forEach(function(f,i){
+      var off=collinear?i*14:0,a=P(pts[i]),b=P(pts[i+1]),u=unit(f.d);
+      var dx=perp[0]*off,dy=-perp[1]*off;
+      out+=wArrow(a[0]+dx,a[1]+dy,b[0]+dx,b[1]+dy,2.6,'fv');
+      var n=[-u[1],u[0]],side=outSide(pts[i],pts[i+1],n,i);
+      labels.push({x:(a[0]+b[0])/2+dx+n[0]*16*side,y:(a[1]+b[1])/2+dy-n[1]*16*side,nx:n[0]*side,ny:-n[1]*side,sub:f.sub});
+    });
+    var s0=P([0,0]);
+    if(o.closed){
+      out+='<circle class="ring" cx="'+r1(s0[0])+'" cy="'+r1(s0[1])+'" r="9"/>';
+      labels.push({x:s0[0]+14,y:s0[1]-16,nx:0.7,ny:-0.7,net:'Σ<tspan font-style="italic">F</tspan> = 0'});
+    } else {
+      var us=unit(sum),sn=[-us[1],us[0]],ss,shift=0;
+      if(collinear){ss=dot(sn,perp)>0?-1:1;shift=14;}
+      else{
+        ss=outSide([0,0],sum,sn,0);
+        // ΣF along the same line as a force: draw it beside that force, on the outside
+        if(order.some(function(f){return Math.abs(dot(unit(f.d),us))>0.99;})) shift=10;
+      }
+      var s1=P(sum),dx2=sn[0]*shift*ss,dy2=-sn[1]*shift*ss;
+      out+=fArrow(s0[0]+dx2,s0[1]+dy2,s1[0]+dx2,s1[1]+dy2,3,'net');
+      labels.push({x:(s0[0]+s1[0])/2+dx2+sn[0]*16*ss,y:(s0[1]+s1[1])/2+dy2-sn[1]*16*ss,nx:sn[0]*ss,ny:-sn[1]*ss,net:'Σ<tspan font-style="italic">F</tspan>'});
+    }
+    // nudge overlapping labels outward (rough boxes ~34 x 16 px)
+    function box(l){var w=l.net&&l.net.length>30?52:34,a=anchorFor(l.nx);return {cx:a==='start'?l.x+w/2:a==='end'?l.x-w/2:l.x,cy:l.y,w:w};}
+    labels.forEach(function(l,j){
+      for(var t=0;t<5;t++){
+        var b=box(l),hit=labels.slice(0,j).some(function(m){var c=box(m);return Math.abs(c.cx-b.cx)<(c.w+b.w)/2&&Math.abs(c.cy-b.cy)<16;});
+        if(!hit) break;
+        var nn=Math.hypot(l.nx,l.ny)||1;l.x+=l.nx/nn*11;l.y+=l.ny/nn*11;
+      }
+      var bb=box(l);   // keep it inside the frame
+      if(bb.cx-bb.w/2<3) l.x+=3-(bb.cx-bb.w/2); if(bb.cx+bb.w/2>W-3) l.x-=bb.cx+bb.w/2-(W-3);
+      l.y=Math.max(11,Math.min(H-9,l.y));
+      out+=l.net?'<text class="lbl-net" x="'+r1(l.x)+'" y="'+r1(l.y)+'" text-anchor="'+anchorFor(l.nx)+'" dominant-baseline="middle" font-size="15" font-weight="700">'+l.net+'</text>'
+               :fLabel(l.sub,l.x,l.y,l.nx,15);
+    });
+    return svg(W,H,out,'diag');
+  }
+  // tail-to-tail "VAD" distractor: all forces from one point and ΣF from that point
+  function tailSVG(forces,sum,o){
+    o=o||{};var W=o.w||230,H=o.h||200,cx=W/2,cy=H/2,big=0,out='';
+    forces.forEach(function(f){big=Math.max(big,f.mag);});big=Math.max(big,Math.hypot(sum[0],sum[1]));
+    var k=(Math.min(W,H)/2-30)/big;
+    forces.forEach(function(f){var u=unit(f.d),x2=cx+f.d[0]*f.mag*k,y2=cy-f.d[1]*f.mag*k;out+=wArrow(cx,cy,x2,y2,2.6,'fv');out+=fLabel(f.sub,x2+u[0]*12,y2-u[1]*12,u[0],15);});
+    var us=unit(sum);out+=fArrow(cx,cy,cx+sum[0]*k,cy-sum[1]*k,3,'net');
+    out+=sfLabel(cx+sum[0]*k-us[1]*16,cy-sum[1]*k-us[0]*16,-us[1],15);
+    return svg(W,H,out,'diag');
+  }
+
+  /* ---------- sketches (320 x 200): no vectors, only paths, objects and words ---------- */
+  function pathHead(cx,cy,r,deg,ccw){
+    var a=deg*D2,x=cx+r*Math.cos(a),y=cy-r*Math.sin(a),tx=-Math.sin(a)*(ccw?1:-1),ty=-Math.cos(a)*(ccw?1:-1),nx=-ty,ny=tx;
+    return '<polygon class="path-head" points="'+r1(x+tx*9)+','+r1(y+ty*9)+' '+r1(x-tx*5+nx*6)+','+r1(y-ty*5+ny*6)+' '+r1(x-tx*5-nx*6)+','+r1(y-ty*5-ny*6)+'"/>';
+  }
+  function words(s,x,y,anchor,size){return '<text class="sk-txt" x="'+x+'" y="'+y+'" text-anchor="'+(anchor||'middle')+'" font-size="'+(size||14)+'">'+s+'</text>';}
+  function sk(inner){return svg(320,200,inner,'sketch');}
+  function slingSk(top,ccw){
+    var cx=160,cy=100,r=72,sy=top?cy-r:cy+r;
+    return sk('<circle class="path" cx="'+cx+'" cy="'+cy+'" r="'+r+'"/>'+pathHead(cx,cy,r,ccw?30:150,ccw)+pathHead(cx,cy,r,ccw?210:330,ccw)+
+      '<line class="rope" x1="'+cx+'" y1="'+cy+'" x2="'+cx+'" y2="'+sy+'"/><circle class="pivot" cx="'+cx+'" cy="'+cy+'" r="4"/>'+
+      '<circle class="obj" cx="'+cx+'" cy="'+sy+'" r="10"/>'+words('S',cx+22,sy+5)+words('vertical circle, seen from the side',160,196,'middle',12));
+  }
+  function crestSk(right){
+    return sk('<path class="ground" d="M0,200 L0,170 Q160,30 320,170 L320,200 Z"/>'+
+      '<g transform="translate(160,92)"><rect class="obj" x="-28" y="-22" width="56" height="18" rx="5"/><rect class="obj" x="-16" y="-34" width="32" height="14" rx="5"/>'+
+      '<circle class="wheel" cx="-16" cy="-3" r="6"/><circle class="wheel" cx="16" cy="-3" r="6"/></g>'+
+      words(right?'moving to the right →':'← moving to the left',160,40)+words('top of the hill, seen from the side',160,196,'middle',12));
+  }
+  function turnSk(left){
+    var c=left?'← center of the curve':'center of the curve →';
+    return sk('<line class="road" x1="10" y1="170" x2="310" y2="170"/>'+
+      '<g transform="translate(160,170)"><rect class="obj" x="-62" y="-70" width="124" height="56" rx="8"/><rect class="win" x="-46" y="-64" width="92" height="20" rx="4"/>'+
+      '<rect class="wheel" x="-58" y="-16" width="22" height="16" rx="3"/><rect class="wheel" x="36" y="-16" width="22" height="16" rx="3"/></g>'+
+      words(c,160,40)+words('flat road, seen from behind the car',160,196,'middle',12));
+  }
+  function conicalSk(th,left){
+    // the center is under the hanger, so the pig is on the side away from it: center to the left = pig on the right
+    var hx=160,hy=24,L=120,s=left?1:-1,px=hx+s*L*Math.sin(th*D2),py=hy+L*Math.cos(th*D2);
+    return sk('<line class="rope" x1="'+(hx-30)+'" y1="'+hy+'" x2="'+(hx+30)+'" y2="'+hy+'" style="stroke-width:5"/>'+
+      '<ellipse class="path" cx="'+hx+'" cy="'+r1(py)+'" rx="'+r1(L*Math.sin(th*D2))+'" ry="14"/>'+
+      '<line class="ref" x1="'+hx+'" y1="'+hy+'" x2="'+hx+'" y2="'+r1(py)+'"/>'+
+      '<line class="rope" x1="'+hx+'" y1="'+hy+'" x2="'+r1(px)+'" y2="'+r1(py)+'"/>'+
+      '<path class="ang" d="M'+hx+','+(hy+34)+' A34,34 0 0,'+(s<0?1:0)+' '+r1(hx+s*34*Math.sin(th*D2))+','+r1(hy+34*Math.cos(th*D2))+'"/>'+
+      words(th+'°',hx+s*16,hy+54,'middle',13)+
+      '<ellipse class="pig" cx="'+r1(px)+'" cy="'+r1(py)+'" rx="15" ry="11"/>'+words('P',px+s*24,py+5)+
+      words('horizontal circle; you look along the pig’s path',160,196,'middle',12));
+  }
+  function orbitSk(pos,ccw,sat){
+    var cx=160,cy=98,r=78,a=pos*45*D2,x=cx+r*Math.cos(a),y=cy-r*Math.sin(a);
+    var mid=sat?'<circle class="earth" cx="'+cx+'" cy="'+cy+'" r="32"/>'+words('Earth',cx,cy+5,'middle',12)
+                :'<circle class="pivot" cx="'+cx+'" cy="'+cy+'" r="5"/><line class="rope" x1="'+cx+'" y1="'+cy+'" x2="'+r1(x)+'" y2="'+r1(y)+'"/>';
+    return sk('<circle class="path" cx="'+cx+'" cy="'+cy+'" r="'+r+'"/>'+pathHead(cx,cy,r,pos*45+100,ccw)+pathHead(cx,cy,r,pos*45+220,ccw)+mid+
+      (sat?'<rect class="obj" x="'+r1(x-8)+'" y="'+r1(y-8)+'" width="16" height="16" rx="2"/>':'<circle class="obj" cx="'+r1(x)+'" cy="'+r1(y)+'" r="10"/>')+
+      words(sat?'seen from above, far out in space':'frictionless ice, seen from above',160,196,'middle',12));
+  }
+  function boxSk(moveWords){
+    return sk('<line class="road" x1="10" y1="150" x2="310" y2="150"/><rect class="obj" x="80" y="96" width="74" height="54" rx="3"/>'+
+      words('B',117,128)+'<line class="rope" x1="154" y1="123" x2="290" y2="123"/>'+words(moveWords,160,50)+words('floor, seen from the side',160,190,'middle',12));
+  }
+  function puckSk(moveWords){
+    return sk('<line class="road" x1="10" y1="150" x2="310" y2="150"/><rect class="obj" x="130" y="136" width="60" height="14" rx="5"/>'+
+      words('P',160,128)+words(moveWords,160,60)+words('ice, seen from the side',160,190,'middle',12));
+  }
+  function elevSk(dirWords,speedWords){
+    return sk('<line class="road" x1="50" y1="10" x2="50" y2="190"/><line class="road" x1="150" y1="10" x2="150" y2="190"/>'+
+      '<line class="rope" x1="100" y1="0" x2="100" y2="70"/><rect class="obj" x="62" y="70" width="76" height="90" rx="4"/>'+words('A',100,120)+
+      words(dirWords,238,88,'middle',15)+words(speedWords,238,108,'middle',15)+words('C = cable',238,134,'middle',12));
+  }
+  function rampSk(th,moveWords){
+    var x0=20,y0=170,x1=300,h=(x1-x0)*Math.tan(th*D2);if(h>140){h=140;}
+    var ang=Math.atan2(h,x1-x0),mx=x0+(x1-x0)*0.52,my=y0-h*0.52;
+    return sk('<path class="ground" d="M'+x0+','+y0+' L'+x1+','+y0+' L'+x1+','+r1(y0-h)+' Z"/>'+
+      '<g transform="translate('+r1(mx)+','+r1(my)+') rotate('+r1(-ang/D2)+')"><rect class="obj" x="-22" y="-26" width="44" height="18" rx="4"/>'+
+      '<circle class="wheel" cx="-12" cy="-5" r="5"/><circle class="wheel" cx="12" cy="-5" r="5"/></g>'+
+      '<path class="ang" d="M'+(x0+40)+','+y0+' A40,40 0 0,0 '+r1(x0+40*Math.cos(ang))+','+r1(y0-40*Math.sin(ang))+'"/>'+words(th+'°',x0+56,y0-8,'start',13)+
+      words(moveWords,120,40)+words('frictionless ramp, seen from the side',160,196,'middle',12));
+  }
+
+  /* ---------- scenarios ----------
+     Each returns {model:'U'|'C', title, text, key, sketch, forces:[{sub,d,mag}], v (unit, or null when it points into/out of the page),
+     dirs (which of 'F','a','v' a directions question may ask), surface (deg, for the FBD's dashed line), solve, noVAD, noFBD} */
+  function slingS(top){
+    var m=rnd(0.2,0.8,0.1),r=rnd(0.8,1.5,0.1),ccw=Math.random()<0.5,v;
+    v=top?rnd(Math.ceil(Math.sqrt(g*r)*1.3*2)/2,Math.ceil(Math.sqrt(g*r)*1.3*2)/2+4,0.5):rnd(4,9,0.5);
+    var Fg=m*g,Fc=m*v*v/r,FT=top?Fc-Fg:Fc+Fg,where=top?'top':'bottom';
+    var vdir=top?(ccw?[-1,0]:[1,0]):(ccw?[1,0]:[-1,0]);
+    var steps=top?[
+      SF+' = <i>ma</i>',
+      'Down (toward the center) is positive: '+F('TSR')+' + '+F('gSE')+' = <i>m</i> <i>v</i>²/<i>r</i>',
+      F('TSR')+' = <i>m</i> <i>v</i>²/<i>r</i> − <i>m g</i>',
+      F('TSR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m) − ('+num(m)+' kg)(10 N/kg)',
+      F('TSR')+' = <b>'+ans(FT)+' N</b>']:[
+      SF+' = <i>ma</i>',
+      'Up (toward the center) is positive: '+F('TSR')+' − '+F('gSE')+' = <i>m</i> <i>v</i>²/<i>r</i>',
+      F('TSR')+' = <i>m</i> <i>v</i>²/<i>r</i> + <i>m g</i>',
+      F('TSR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m) + ('+num(m)+' kg)(10 N/kg)',
+      F('TSR')+' = <b>'+ans(FT)+' N</b>'];
+    return {model:'C',title:'Stone on a sling ('+where+')',
+      text:'A stone ('+num(m)+' kg) on a rope is swung in a vertical circle of radius '+num(r)+' m at a steady '+num(v)+' m/s. Look at the moment it is at the <b>'+where+'</b> of the circle.',
+      key:'S = stone, R = rope, E = Earth',sketch:slingSk(top,ccw),obj:'stone',
+      forces:[{sub:'gSE',d:[0,-1],mag:Fg},{sub:'TSR',d:top?[0,-1]:[0,1],mag:FT}],v:vdir,dirs:['F','a','v'],surface:null,
+      solve:{ask:F('TSR'),unit:'N',val:FT,steps:steps,
+        hint:top?'At the top both forces point down, toward the center. Together they make Σ<i>F</i> = <i>m v</i>²/<i>r</i>.':'At the bottom Σ<i>F</i> points up, toward the center, so '+F('TSR')+' must be bigger than '+F('gSE')+'.'}};
+  }
+  function crestS(){
+    var m=rnd(800,1600,100),r=rnd(20,60,5),v=rnd(Math.ceil(0.45*Math.sqrt(g*r)),Math.floor(0.85*Math.sqrt(g*r)),1),right=Math.random()<0.5;
+    var Fg=m*g,FN=Fg-m*v*v/r;
+    return {model:'C',title:'Car over a hill',
+      text:'A car ('+num(m)+' kg) drives over the top of a rounded hill at a steady '+num(v)+' m/s. The top of the hill is part of a circle of radius '+num(r)+' m.',
+      key:'C = car, R = road, E = Earth',sketch:crestSk(right),obj:'car',
+      forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[0,1],mag:FN}],v:right?[1,0]:[-1,0],dirs:['F','a','v'],surface:0,
+      solve:{ask:F('NCR'),unit:'N',val:FN,steps:[
+        SF+' = <i>ma</i>',
+        'Down (toward the center) is positive: '+F('gCE')+' − '+F('NCR')+' = <i>m</i> <i>v</i>²/<i>r</i>',
+        F('NCR')+' = <i>m g</i> − <i>m</i> <i>v</i>²/<i>r</i>',
+        F('NCR')+' = ('+num(m)+' kg)(10 N/kg) − ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m)',
+        F('NCR')+' = <b>'+ans(FN)+' N</b>'],
+        hint:'At the top of the hill Σ<i>F</i> points down, toward the center, so '+F('NCR')+' is smaller than '+F('gCE')+'.'}};
+  }
+  function turnS(){
+    var m=rnd(900,1500,100),r=rnd(25,80,5),v,left=Math.random()<0.5;
+    do{v=rnd(8,18,1);}while(v*v/r>7);
+    var Fg=m*g,Ff=m*v*v/r,c=left?[-1,0]:[1,0];
+    return {model:'C',title:'Car on a flat curve',
+      text:'A car ('+num(m)+' kg) drives around a flat curve of radius '+num(r)+' m at a steady '+num(v)+' m/s. You see it from behind; the center of the curve is to the '+(left?'left':'right')+'.',
+      key:'C = car, R = road, E = Earth',sketch:turnSk(left),obj:'car',
+      forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[0,1],mag:Fg},{sub:'fCR',d:c,mag:Ff}],v:null,dirs:['F','a'],surface:0,
+      solve:{ask:F('fCR'),unit:'N',val:Ff,steps:[
+        SF+' = <i>ma</i>',
+        F('gCE')+' and '+F('NCR')+' cancel. Toward the center is positive: '+F('fCR')+' = <i>m</i> <i>v</i>²/<i>r</i>',
+        F('fCR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m)',
+        F('fCR')+' = <b>'+ans(Ff)+' N</b>'],
+        hint:F('gCE')+' and '+F('NCR')+' cancel. The only force toward the center is friction, so it is Σ<i>F</i>.'}};
+  }
+  function conicalS(){
+    var m=rnd(0.1,0.3,0.05),th=rnd(25,55,5),left=Math.random()<0.5,s=left?-1:1;
+    var Fg=m*g,FT=Fg/Math.cos(th*D2);
+    return {model:'C',title:'Flying pig',
+      text:'A toy pig ('+num(m)+' kg) flies at a steady speed in a horizontal circle on a string. The string makes '+th+'° with the vertical. You look along the pig’s path; the center of the circle is to the '+(left?'left':'right')+'.',
+      key:'P = pig, S = string, E = Earth',sketch:conicalSk(th,left),obj:'pig',
+      forces:[{sub:'gPE',d:[0,-1],mag:Fg},{sub:'TPS',d:[s*Math.sin(th*D2),Math.cos(th*D2)],mag:FT}],v:null,dirs:['F','a'],surface:null,
+      solve:{ask:F('TPS'),unit:'N',val:FT,steps:[
+        SF+' = <i>ma</i>, and Σ<i>F</i> is horizontal (toward the center), so the VAD is a right triangle: '+F('gPE')+' down, then '+F('TPS')+'.',
+        'cos θ = adjacent / hypotenuse = '+F('gPE')+' / '+F('TPS'),
+        F('TPS')+' = <i>m g</i> / cos θ',
+        F('TPS')+' = ('+num(m)+' kg)(10 N/kg) / cos '+th+'°',
+        F('TPS')+' = <b>'+ans(FT)+' N</b>'],
+        hint:'Draw the VAD: '+F('gPE')+' straight down, then '+F('TPS')+'. Σ<i>F</i> is horizontal, so '+F('gPE')+' is the side adjacent to the '+th+'° angle.'}};
+  }
+  function orbitS(sat){
+    var pos=Math.floor(Math.random()*8),ccw=Math.random()<0.5,a=pos*45*D2,c=[-Math.cos(a),-Math.sin(a)];
+    var v=ccw?[-Math.sin(a),Math.cos(a)]:[Math.sin(a),-Math.cos(a)];
+    if(sat){
+      var m=rnd(500,2000,100);
+      return {model:'C',title:'Satellite in orbit',
+        text:'A satellite moves at a steady speed in a circular orbit around Earth. The picture is seen from above.',
+        key:'S = satellite, E = Earth',sketch:orbitSk(pos,ccw,true),obj:'satellite',
+        forces:[{sub:'gSE',d:c,mag:m*8}],v:v,dirs:['F','a','v'],surface:null,solve:null,noVAD:true};
+    }
+    return {model:'C',title:'Puck on a string',
+      text:'A puck on a string slides in a circle at a steady speed on frictionless ice. The picture is seen from above.',
+      key:'P = puck, S = string',sketch:orbitSk(pos,ccw,false),obj:'puck',
+      forces:[{sub:'TPS',d:c,mag:5}],v:v,dirs:['F','a','v'],surface:null,solve:null,noVAD:true,noFBD:true};
+  }
+  function boxS(){
+    var m=rnd(5,20,1),mu=rnd(0.2,0.5,0.05),a=rnd(0.5,2.5,0.5),speed=Math.random()<0.6;
+    var Fg=m*g,Ff=mu*Fg,FT=speed?Ff+m*a:Ff-m*a;
+    if(FT<0.3*Ff){a=0.5;FT=Ff-m*a;}
+    var acc=(FT-Ff)/m;
+    return {model:'U',title:'Pulling a box',
+      text:'You pull a box ('+num(m)+' kg) to the right across the floor with a horizontal rope. The rope pulls with '+ans(FT)+' N, and μ<sub>k</sub> = '+num(mu)+' N/N. The box is moving to the right and <b>'+(acc>0?'speeding up':'slowing down')+'</b>.',
+      key:'B = box, G = floor, R = rope, E = Earth',sketch:boxSk(acc>0?'moving right, speeding up':'moving right, slowing down'),obj:'box',
+      forces:[{sub:'gBE',d:[0,-1],mag:Fg},{sub:'NBG',d:[0,1],mag:Fg},{sub:'TBR',d:[1,0],mag:FT},{sub:'fBG',d:[-1,0],mag:Ff}],v:[1,0],dirs:['F','a','v'],surface:0,
+      solve:{ask:'the size of <i>a</i>',unit:'m/s²',val:Math.abs(acc),abs:true,steps:[
+        SF+' = <i>ma</i>',
+        'Right is positive: '+F('TBR')+' − '+F('fBG')+' = <i>m a</i>',
+        F('fBG')+' = μ<sub>k</sub> '+F('NBG')+' = μ<sub>k</sub> <i>m g</i>, because the vertical forces balance',
+        '<i>a</i> = ('+F('TBR')+' − μ<sub>k</sub> <i>m g</i>) / <i>m</i>',
+        '<i>a</i> = ('+ans(FT)+' N − ('+num(mu)+' N/N)('+num(m)+' kg)(10 N/kg)) / ('+num(m)+' kg)',
+        '<i>a</i> = <b>'+ans(acc)+' m/s²</b>'+(acc<0?' (to the left, opposite to <i>v</i>: slowing down)':' (to the right)')],
+        hint:F('fBG')+' = μ<sub>k</sub> '+F('NBG')+', and '+F('NBG')+' = '+F('gBE')+' because the vertical forces balance.'}};
+  }
+  function puckS(){
+    var m=rnd(0.15,0.2,0.01),mu=rnd(0.05,0.2,0.01),right=Math.random()<0.5,Fg=m*g,Ff=mu*Fg;
+    return {model:'U',title:'Sliding puck',
+      text:'A hockey puck ('+num(m)+' kg) slides to the '+(right?'right':'left')+' across the ice, <b>slowing down</b>. Nothing pushes it now. μ<sub>k</sub> = '+num(mu)+' N/N.',
+      key:'P = puck, G = ice, E = Earth',sketch:puckSk(right?'moving right, slowing down':'moving left, slowing down'),obj:'puck',
+      forces:[{sub:'gPE',d:[0,-1],mag:Fg},{sub:'NPG',d:[0,1],mag:Fg},{sub:'fPG',d:right?[-1,0]:[1,0],mag:Ff}],v:right?[1,0]:[-1,0],dirs:['F','a','v'],surface:0,
+      solve:{ask:'the size of <i>a</i>',unit:'m/s²',val:mu*g,abs:true,steps:[
+        SF+' = <i>ma</i>',
+        F('gPE')+' and '+F('NPG')+' cancel, so friction is Σ<i>F</i>: '+F('fPG')+' = <i>m a</i>',
+        'μ<sub>k</sub> <i>m g</i> = <i>m a</i>, so <i>a</i> = μ<sub>k</sub> <i>g</i>',
+        '<i>a</i> = ('+num(mu)+' N/N)(10 N/kg)',
+        '<i>a</i> = <b>'+ans(mu*g)+' m/s²</b>, opposite to <i>v</i>'],
+        hint:'The only unbalanced force is friction, '+F('fPG')+' = μ<sub>k</sub> <i>m g</i>.'}};
+  }
+  function elevS(){
+    var m=rnd(400,1200,50),a=rnd(1.5,3,0.5),up=Math.random()<0.5,speed=Math.random()<0.5;
+    var sgn=(up===speed)?1:-1,Fg=m*g,FT=m*(g+sgn*a);   // ΣF up when (up and speeding) or (down and slowing)
+    return {model:'U',title:'Elevator',
+      text:'An elevator ('+num(m)+' kg) is moving <b>'+(up?'up':'down')+'</b> and <b>'+(speed?'speeding up':'slowing down')+'</b> at '+num(a)+' m/s². A cable holds it.',
+      key:'A = elevator, C = cable, E = Earth',sketch:elevSk(up?'moving up,':'moving down,',speed?'speeding up':'slowing down'),obj:'elevator',
+      forces:[{sub:'gAE',d:[0,-1],mag:Fg},{sub:'TAC',d:[0,1],mag:FT}],v:up?[0,1]:[0,-1],dirs:['F','a','v'],surface:null,
+      solve:{ask:F('TAC'),unit:'N',val:FT,steps:[
+        SF+' = <i>ma</i>',
+        (sgn>0?'Σ<i>F</i> points up (':'Σ<i>F</i> points down (')+(speed?'the same way as <i>v</i>':'opposite to <i>v</i>')+'). Up is positive: '+F('TAC')+' − '+F('gAE')+' = <i>m</i>('+(sgn>0?'+':'−')+'<i>a</i>)',
+        F('TAC')+' = <i>m g</i> '+(sgn>0?'+':'−')+' <i>m a</i>',
+        F('TAC')+' = ('+num(m)+' kg)(10 N/kg) '+(sgn>0?'+':'−')+' ('+num(m)+' kg)('+num(a)+' m/s²)',
+        F('TAC')+' = <b>'+ans(FT)+' N</b>'],
+        hint:'First decide which way Σ<i>F</i> points: the same way as <i>v</i> when speeding up, opposite when slowing down.'}};
+  }
+  function rampS(){
+    var m=rnd(1,5,0.5),th=rnd(15,40,5),up=Math.random()<0.5,Fg=m*g,a=g*Math.sin(th*D2),t=th*D2;
+    return {model:'U',title:'Cart on a ramp',
+      text:'A cart ('+num(m)+' kg) is rolling <b>'+(up?'up':'down')+'</b> a frictionless ramp that makes '+th+'° with the horizontal ('+(up?'slowing down':'speeding up')+').',
+      key:'C = cart, R = ramp, E = Earth',sketch:rampSk(th,up?'rolling up the ramp, slowing down':'rolling down the ramp, speeding up'),obj:'cart',
+      forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[-Math.sin(t),Math.cos(t)],mag:Fg*Math.cos(t)}],v:up?[Math.cos(t),Math.sin(t)]:[-Math.cos(t),-Math.sin(t)],dirs:[],surface:th,
+      solve:{ask:'the size of <i>a</i>',unit:'m/s²',val:a,abs:true,steps:[
+        SF+' = <i>ma</i>, and Σ<i>F</i> points down the ramp (whichever way the cart rolls)',
+        'In the VAD, Σ<i>F</i> is the side opposite θ: sin θ = opposite / hypotenuse = Σ<i>F</i> / '+F('gCE'),
+        'Σ<i>F</i> = <i>m g</i> sin θ, so <i>m a</i> = <i>m g</i> sin θ and <i>a</i> = <i>g</i> sin θ',
+        '<i>a</i> = (10 N/kg) sin '+th+'°',
+        '<i>a</i> = <b>'+ans(a)+' m/s²</b>, down the ramp'],
+        hint:'Σ<i>F</i> points down the ramp. In the VAD it is the side of the triangle opposite the '+th+'° angle, with '+F('gCE')+' as the hypotenuse.'}};
+  }
+  var GENS=[
+    function(){return slingS(false);},function(){return slingS(true);},crestS,turnS,conicalS,
+    function(){return orbitS(true);},function(){return orbitS(false);},boxS,puckS,elevS,rampS
+  ];
+
+  /* ---------- question builders ----------
+     Each returns {type, sc (scenario or null), model, title, prompt, left (html), kind:'choice'|'dial'|'num',
+     choices:[{html, ok, why}], answerHtml, explain, (num:) val, unit, abs, hint, steps} */
+  var MODEL_WHY={U:'The direction of motion stays the same while the speed changes, so this is UbFPM.',
+                 C:'The speed stays the same while the direction keeps changing (a circle), so this is CnFPM.'};
+  function leftFor(sc,extra){
+    return '<p>'+sc.text+'</p>'+sc.sketch+'<p class="key">'+sc.key+'</p>'+(extra||'');
+  }
+  // FBD distractors: common mistakes, each with the message shown when it is picked
+  function fbdMistakes(sc){
+    var fs=sc.forces,sum=sumOf(fs),out=[],nonG=fs.filter(function(f){return f.sub[0]!=='g';});
+    if(sc.model==='C'){
+      var c=unit(sum);
+      out.push({forces:fs.concat([{sub:'c',d:c,mag:Math.hypot(sum[0],sum[1])||fs[0].mag*0.6,fake:true}]),
+        why:'There is no separate “centripetal force.” Centripetal only names the direction of Σ<i>F</i> (toward the center), and Σ<i>F</i> comes from the real forces.'});
+    }
+    if(sc.v){
+      out.push({forces:fs.concat([{sub:'motion',d:sc.v,mag:fs[0].mag*0.7,fake:true}]),
+        why:'No force is needed to keep something moving. A force in the direction of motion has no object exerting it.'});
+    }
+    if(nonG.length&&fs.length>1){
+      var miss=pick(nonG);
+      out.push({forces:fs.filter(function(f){return f!==miss;}),why:'A force is missing. Every object touching it exerts a force on it, and Earth pulls on it too.'});
+    }
+    if(nonG.length){
+      var rev=pick(nonG);
+      out.push({forces:fs.map(function(f){return f===rev?{sub:f.sub,d:[-f.d[0],-f.d[1]],mag:f.mag}:f;}),
+        why:'One force points the wrong way. A rope or string can only pull, a surface pushes away from itself, and friction opposes sliding.'});
+    }
+    // balanced lengths: change one non-gravity force so the forces would add to zero along it
+    for(var i=0;i<nonG.length;i++){
+      var f=nonG[i],u=unit(f.d),nm=f.mag-dot(sum,u);
+      if(nm>0.15*f.mag&&Math.abs(nm-f.mag)>0.12*f.mag&&Math.abs(dot(sum,u))>0.9*Math.hypot(sum[0],sum[1])){
+        out.push({forces:fs.map(function(h){return h===f?{sub:h.sub,d:h.d,mag:nm}:h;}),
+          why:'These forces are balanced (Σ<i>F</i> = 0), but the velocity is changing, so Σ<i>F</i> can’t be zero. Look at the lengths.'});
+        break;
+      }
+    }
+    // swapped On/By subscripts
+    var sw=pick(fs);
+    out.push({forces:fs.map(function(f){return f===sw?{sub:f.sub[0]+f.sub[2]+f.sub[1],d:f.d,mag:f.mag}:f;}),
+      why:'Check the subscripts: type, then the object it acts <b>on</b>, then the object it is <b>by</b>.'});
+    return out;
+  }
+  function fbdQ(){
+    var sc;do{sc=pick(GENS)();}while(sc.noFBD);
+    var mk=shuffle(fbdMistakes(sc)).slice(0,3);
+    var o={w:220,h:190,surface:sc.surface};
+    var choices=[{html:fbdSVG(sc.forces,o),ok:true}].concat(mk.map(function(m){return {html:fbdSVG(m.forces,o),ok:false,why:m.why};}));
+    return {type:'fbd',sc:sc,model:sc.model,title:'Pick the FBD',prompt:'Which is the correct free body diagram for the '+sc.obj+'?',
+      left:leftFor(sc),kind:'choice',choices:shuffle(choices),
+      explain:'Only real interactions: Earth’s pull and a force from each thing touching the '+sc.obj+'. The lengths show Σ<i>F</i> pointing '+(sc.model==='C'?'toward the center':'the way the velocity is changing')+'.'};
+  }
+  function vadQ(){
+    var sc;do{sc=pick(GENS)();}while(sc.noVAD);
+    var fs=sc.forces,sum=sumOf(fs),o={w:220,h:190},list=[];
+    list.push({html:vadSVG(fs,o),ok:true});
+    list.push({html:vadSVG(fs,{w:220,h:190,sum:[-sum[0],-sum[1]]}),ok:false,why:'Σ<i>F</i> goes from the tail of the first vector to the head of the last one, not the other way.'});
+    if(fs.length>1){
+      var rv=pick(fs.filter(function(f){return f.sub[0]!=='g';}));
+      list.push({html:vadSVG(fs.map(function(f){return f===rv?{sub:f.sub,d:[-f.d[0],-f.d[1]],mag:f.mag}:f;}),o),ok:false,
+        why:'In a VAD you can slide vectors, but never turn or reverse them. One force points the wrong way.'});
+    }
+    // balanced version (ends where it started), if one force can be stretched to close it
+    var nonG=fs.filter(function(f){return f.sub[0]!=='g';}),closed=null;
+    nonG.forEach(function(f){var u=unit(f.d),nm=f.mag-dot(sum,u);if(!closed&&nm>0&&Math.abs(dot(sum,u))>0.9*Math.hypot(sum[0],sum[1])) closed=fs.map(function(h){return h===f?{sub:h.sub,d:h.d,mag:nm}:h;});});
+    if(closed) list.push({html:vadSVG(closed,{w:220,h:190,closed:true}),ok:false,why:'This VAD ends where it started (Σ<i>F</i> = 0), but the velocity is changing, so the forces can’t be balanced.'});
+    if(list.length<4) list.push({html:tailSVG(fs,sum,o),ok:false,why:'That is not a VAD: the forces have to be added head to tail.'});
+    var fbd='<div class="mini"><div class="label">FBD</div>'+fbdSVG(fs,{w:200,h:170,surface:sc.surface})+'</div>';
+    return {type:'vad',sc:sc,model:sc.model,title:'Pick the VAD',prompt:'Here is the '+sc.obj+'’s FBD. Which VAD (vector addition diagram) is correct?',
+      left:leftFor(sc,fbd),kind:'choice',choices:shuffle(list.slice(0,4)),
+      explain:'Add the forces head to tail without turning them; Σ<i>F</i> runs from the first tail to the last head.'};
+  }
+  var VEC={F:{name:SF,cls:'net',word:'Σ<i>F</i>'},a:{name:AV,cls:'acc',word:'the acceleration <i>a</i>'},v:{name:VV,cls:'vel',word:'the velocity <i>v</i>'}};
+  function dirQ(){
+    var sc;do{sc=pick(GENS)();}while(!sc.dirs.length);
+    var w=pick(sc.dirs),d=w==='v'?sc.v:unit(sumOf(sc.forces)),deg=Math.round(Math.atan2(d[1],d[0])/D2/45)*45;
+    deg=((deg%360)+360)%360;
+    var why;
+    if(w==='v') why='The velocity points the way the '+sc.obj+' is moving'+(sc.model==='C'?': along the tangent to the circle, in the direction of travel.':'.');
+    else if(sc.model==='C') why='In uniform circular motion Σ<i>F</i> (and so <i>a</i>) points toward the center of the circle.';
+    else why='Speeding up: Σ<i>F</i> and <i>a</i> point the same way as <i>v</i>. Slowing down: opposite to <i>v</i>.';
+    return {type:'dir',sc:sc,model:sc.model,title:'Which way?',prompt:'Which way does '+VEC[w].word+' point at this moment?',
+      left:leftFor(sc),kind:'dial',vec:w,ans:deg,explain:why,why:why};
+  }
+  function solveQ(){
+    var sc;do{sc=pick(GENS)();}while(!sc.solve);
+    var s=sc.solve;
+    return {type:'solve',sc:sc,model:sc.model,title:'Solve it',prompt:'Find '+s.ask+'. Start from Σ<i>F</i> = <i>ma</i>.',
+      left:leftFor(sc),kind:'num',val:s.val,unit:s.unit,abs:s.abs,hint:s.hint,steps:s.steps};
+  }
+  // v-t graph: three straight pieces, v ≥ 0 (no turning around); slope, ΣF = m a, or area
+  function graphQ(){
+    var m=rnd(2,10,1),t=[0],v=[rnd(0,6,1)];
+    for(var i=0;i<3;i++){
+      t.push(t[i]+rnd(2,4,1));
+      var nv;do{nv=v[i]+pick([-6,-4,-3,-2,0,2,3,4,6]);}while(nv<0||nv>14||(i===0&&nv===v[0]));
+      v.push(nv);
+    }
+    var segs=[0,1,2].filter(function(k){return v[k+1]!==v[k];}),k=pick(segs);
+    var slope=(v[k+1]-v[k])/(t[k+1]-t[k]);
+    var what=pick(['slope','force','area']),q={type:'graph',sc:null,model:'U',title:'v–t graph',kind:'num'};
+    var gfx=graphSVG(t,v);
+    var intro='<p>A cart ('+num(m)+' kg) moves in a straight line, always forward. Its velocity–time graph:</p>'+gfx;
+    if(what==='area'){
+      var a0=pick([0,1]),a1=a0+pick([1,2]),area=0,steps=['Displacement = area under the <i>v–t</i> graph'];
+      for(var j=a0;j<Math.min(a1,3);j++){
+        var piece=(v[j]+v[j+1])/2*(t[j+1]-t[j]);area+=piece;
+        steps.push(t[j]+' s to '+t[j+1]+' s: ½('+v[j]+' + '+v[j+1]+' m/s)('+(t[j+1]-t[j])+' s) = '+ans(piece)+' m');
+      }
+      a1=Math.min(a1,3);
+      steps.push('Total = <b>'+ans(area)+' m</b>');
+      q.prompt='How far does the cart travel from <i>t</i> = '+t[a0]+' s to <i>t</i> = '+t[a1]+' s?';
+      q.val=area;q.unit='m';q.hint='The distance is the area under the graph: split it into rectangles and triangles (or trapezoids).';q.steps=steps;
+    } else {
+      var aStep='<i>a</i> = slope = Δ<i>v</i>/Δ<i>t</i> = ('+v[k+1]+' − '+v[k]+' m/s) / ('+t[k+1]+' − '+t[k]+' s) = '+ans(slope)+' m/s²';
+      if(what==='slope'){
+        q.prompt='What is the cart’s acceleration from <i>t</i> = '+t[k]+' s to <i>t</i> = '+t[k+1]+' s? Use a minus sign if it points backward.';
+        q.val=slope;q.unit='m/s²';q.hint='Acceleration is the slope: Δ<i>v</i>/Δ<i>t</i>. Is the cart speeding up or slowing down there?';
+        q.steps=[aStep.replace(ans(slope)+' m/s²','<b>'+ans(slope)+' m/s²</b>')];
+      } else {
+        q.prompt='What is Σ<i>F</i> on the cart from <i>t</i> = '+t[k]+' s to <i>t</i> = '+t[k+1]+' s? Use a minus sign if it points backward.';
+        q.val=m*slope;q.unit='N';q.hint='First find <i>a</i> from the slope, then use Σ<i>F</i> = <i>ma</i>.';
+        q.steps=[aStep,SF+' = <i>ma</i> = ('+num(m)+' kg)('+ans(slope)+' m/s²) = <b>'+ans(m*slope)+' N</b>'];
+      }
+    }
+    q.left=intro;
+    return q;
+  }
+  function graphSVG(t,v){
+    var W=320,H=210,x0=44,y0=176,tw=W-x0-16,vh=150,tmax=t[3],vmax=Math.max(14,Math.max.apply(null,v));
+    vmax=Math.ceil(vmax/2)*2;
+    function X(s){return x0+s/tmax*tw;}function Y(u){return y0-u/vmax*vh;}
+    var out='';
+    for(var s=0;s<=tmax;s++) out+='<line class="grid" x1="'+r1(X(s))+'" y1="'+r1(Y(0))+'" x2="'+r1(X(s))+'" y2="'+r1(Y(vmax))+'"/>';
+    for(var u=0;u<=vmax;u+=2){out+='<line class="grid" x1="'+x0+'" y1="'+r1(Y(u))+'" x2="'+r1(X(tmax))+'" y2="'+r1(Y(u))+'"/>';out+=words(u,x0-6,Y(u)+4,'end',11);}
+    for(s=0;s<=tmax;s+=1) if(s%2===0||tmax<=8) out+=words(s,X(s),y0+15,'middle',11);
+    out+='<line class="axis" x1="'+x0+'" y1="'+y0+'" x2="'+r1(X(tmax)+4)+'" y2="'+y0+'"/><line class="axis" x1="'+x0+'" y1="'+y0+'" x2="'+x0+'" y2="'+r1(Y(vmax)-4)+'"/>';
+    out+='<polyline class="vt" points="'+t.map(function(s,i){return r1(X(s))+','+r1(Y(v[i]));}).join(' ')+'"/>';
+    out+=words('<tspan font-style="italic">t</tspan> (s)',X(tmax)-4,y0+30,'end',12)+words('<tspan font-style="italic">v</tspan> (m/s)',x0-6,14,'start',12);
+    return svg(W,H,out,'sketch');
+  }
+  var TYPES={fbd:fbdQ,vad:vadQ,dir:dirQ,solve:solveQ,graph:graphQ};
+  var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
+
+  /* ---------- the card ---------- */
+  var q=null,res=null,done=null;
+  function el(h){var d=document.createElement('div');d.innerHTML=h;return d.firstElementChild;}
+  function open(type,onDone){
+    if(!type||type==='any') type=pick(Object.keys(TYPES));
+    q=TYPES[type]();res={type:type,model:null,tries:null};done=onDone;
+    var box=$('qcard');
+    box.innerHTML=
+      '<div class="q-head"><span class="q-tag">'+TNAMES[type]+'</span><b>'+(q.sc?q.sc.title:q.title)+'</b></div>'+
+      '<div class="q-body"><div class="q-left">'+q.left+'</div><div class="q-right">'+
+        '<div class="q-step" id="qModel"><div class="label">Step 1 · Which model?</div>'+
+          '<div class="q-models"><button class="btn ghost" data-m="U"><b>UbFPM</b><span>changing speed</span></button>'+
+          '<button class="btn ghost" data-m="C"><b>CnFPM</b><span>changing direction</span></button></div>'+
+          '<div class="q-fb" id="qModelFb"></div></div>'+
+        '<div class="q-step" id="qMain" hidden><div class="label">Step 2</div><p class="q-prompt">'+q.prompt+'</p><div id="qAns"></div>'+
+          '<div class="q-fb" id="qFb"></div><div id="qSol"></div>'+
+          '<button class="btn" id="qDone" hidden>Continue</button></div>'+
+      '</div></div>';
+    $('qwrap').hidden=false;
+    box.querySelectorAll('#qModel [data-m]').forEach(function(b){b.addEventListener('click',function(){pickModel(b.dataset.m);});});
+    box.querySelector('#qModel [data-m]').focus();
+  }
+  function pickModel(mo){
+    if(res.model!==null) return;
+    res.model=mo===q.model;
+    document.querySelectorAll('#qModel [data-m]').forEach(function(b){
+      b.disabled=true;if(b.dataset.m===q.model) b.classList.add('right');else if(b.dataset.m===mo) b.classList.add('wrong');
+    });
+    $('qModelFb').innerHTML=(res.model?'<b class="ok">✓ Right.</b> ':'<b class="no">✗ Not quite.</b> ')+MODEL_WHY[q.model];
+    $('qMain').hidden=false;buildAnswer();
+  }
+  var tries=0;
+  function buildAnswer(){
+    tries=0;var a=$('qAns');
+    if(q.kind==='choice'){
+      a.innerHTML='<div class="q-choices">'+q.choices.map(function(c,i){return '<button class="q-choice" data-i="'+i+'"><span>'+'ABCD'[i]+'</span>'+c.html+'</button>';}).join('')+'</div>';
+      a.querySelectorAll('.q-choice').forEach(function(b){b.addEventListener('click',function(){choose(+b.dataset.i,b);});});
+    } else if(q.kind==='dial'){
+      a.innerHTML=dialHTML(q.vec);
+      a.querySelectorAll('[data-deg]').forEach(function(b){
+        b.addEventListener('click',function(){dial(b.dataset.deg,b);});
+        b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();dial(b.dataset.deg,b);}});
+      });
+    } else {
+      a.innerHTML='<div class="q-num"><input id="qIn" inputmode="decimal" autocomplete="off" aria-label="Your answer"><span>'+q.unit+'</span><button class="btn" id="qCheck">Check</button></div>';
+      $('qCheck').addEventListener('click',checkNum);
+      $('qIn').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();checkNum();}});
+      $('qIn').focus();
+    }
+  }
+  function dialHTML(w){
+    var cx=110,cy=110,out='<circle class="dial-c" cx="'+cx+'" cy="'+cy+'" r="6"/>';
+    for(var d=0;d<360;d+=45){
+      var a=d*D2,x2=cx+Math.cos(a)*84,y2=cy-Math.sin(a)*84;
+      out+='<g class="dial-b" data-deg="'+d+'" tabindex="0" role="button" aria-label="'+d+' degrees">'+
+        '<line class="hit" x1="'+cx+'" y1="'+cy+'" x2="'+r1(x2)+'" y2="'+r1(y2)+'"/>'+fArrow(cx+Math.cos(a)*14,cy-Math.sin(a)*14,x2,y2,4,VEC[w].cls)+'</g>';
+    }
+    return '<div class="q-dial">'+svg(220,220,out,'diag')+'<button class="btn ghost" data-deg="zero">zero (no direction)</button></div>'+
+      '<div class="hint">Click an arrow. Up is up the page.</div>';
+  }
+  function finish(ok,first){
+    res.tries=ok?(first?1:2):0;
+    $('qDone').hidden=false;$('qDone').focus();
+    $('qDone').onclick=function(){$('qwrap').hidden=true;var r=res;q=null;if(done) done(r);};
+  }
+  function choose(i,b){
+    if(res.tries!==null) return;
+    var c=q.choices[i];tries++;
+    if(c.ok){
+      b.classList.add('right');
+      $('qFb').innerHTML='<b class="ok">✓ Correct'+(tries===1?'!':' on the second try.')+'</b> '+q.explain;
+      lockChoices();finish(true,tries===1);
+    } else if(tries===1){
+      b.classList.add('wrong');b.disabled=true;
+      $('qFb').innerHTML='<b class="no">✗ Not that one.</b> '+c.why+' Try again.';
+    } else {
+      b.classList.add('wrong');lockChoices(true);
+      $('qFb').innerHTML='<b class="no">✗ Not that one either.</b> '+c.why+'<br>The correct one is highlighted. '+q.explain;
+      finish(false);
+    }
+  }
+  function lockChoices(show){
+    document.querySelectorAll('.q-choice').forEach(function(b,i){b.disabled=true;if(show&&q.choices[i].ok) b.classList.add('right');});
+  }
+  function dial(deg,b){
+    if(res.tries!==null||b.classList.contains('wrong')) return;
+    tries++;
+    var ok=deg!=='zero'&&+deg===q.ans;
+    if(ok){
+      b.classList.add('right');$('qFb').innerHTML='<b class="ok">✓ Correct'+(tries===1?'!':' on the second try.')+'</b> '+q.explain;
+      lockDial();finish(true,tries===1);
+    } else if(tries===1){
+      b.classList.add('wrong');b.setAttribute('aria-disabled','true');
+      $('qFb').innerHTML='<b class="no">✗ Not that way.</b> '+(deg==='zero'?'Something is changing here, so it isn’t zero. ':'')+q.why+' Try again.';
+    } else {
+      b.classList.add('wrong');lockDial(true);
+      $('qFb').innerHTML='<b class="no">✗ Not that way either.</b> '+q.why+' The correct direction is highlighted.';
+      finish(false);
+    }
+  }
+  function lockDial(show){
+    document.querySelectorAll('#qAns [data-deg]').forEach(function(b){
+      b.classList.add('locked');if(b.tagName==='BUTTON') b.disabled=true;
+      if(show&&b.dataset.deg===String(q.ans)) b.classList.add('right');
+    });
+  }
+  function checkNum(){
+    if(res.tries!==null) return;
+    var s=$('qIn').value.replace(/[−–]/g,'-').replace(',','.').trim(),x=parseFloat(s);
+    if(!isFinite(x)){$('qFb').innerHTML='Type a number.';return;}
+    tries++;
+    var target=q.val,got=q.abs?Math.abs(x):x,ok=Math.abs(got-target)<=Math.max(0.02*Math.abs(target),0.011);
+    if(ok){
+      $('qFb').innerHTML='<b class="ok">✓ Correct'+(tries===1?'!':' on the second try.')+'</b>';
+      showSteps(false);lockNum();finish(true,tries===1);
+    } else if(tries===1){
+      $('qFb').innerHTML='<b class="no">✗ Not quite.</b> Hint: '+q.hint+' Try again.';
+      $('qIn').select();
+    } else {
+      $('qFb').innerHTML='<b class="no">✗ Not quite.</b> Here is the worked solution:';
+      showSteps(true);lockNum();finish(false);
+    }
+  }
+  function lockNum(){$('qIn').disabled=true;$('qCheck').disabled=true;}
+  function showSteps(open){
+    var html='<div class="sol">'+q.steps.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div>';
+    $('qSol').innerHTML=open?html:'<details><summary>Show the worked solution</summary>'+html+'</details>';
+  }
+  window.SSQ={open:open,types:TNAMES};
+})();
+</script>
 
 <script>
 (function(){
@@ -508,12 +1238,22 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   $('spd').addEventListener('input',function(e){vSet=+e.target.value;sync();});
   $('fire').addEventListener('click',fire);
   $('newMatch').addEventListener('click',newMatch);
+  // phase 2 test: a question's result sets how you fire (phase 3 will do this before every shot)
+  $('tryQ').addEventListener('click',function(){
+    window.SSQ.open($('qType').value,function(r){
+      shotMode=r.tries===1?'aim':r.tries===2?'time':'fast';
+      say('Question: model '+(r.model?'✓':'✗')+', '+(r.tries===1?'right first try → Aim':r.tries===2?'right on the second try → Timing':'wrong twice → Fast timing')+'.');
+      if(shooter===0&&phase==='aim'){turnNo--;startPlayer();say('Question: model '+(r.model?'✓':'✗')+', '+(r.tries===1?'right first try → Aim':r.tries===2?'right on the second try → Timing':'wrong twice → Fast timing')+'.');}
+      sync();
+    });
+  });
   document.querySelectorAll('#modeSeg button').forEach(function(b){b.addEventListener('click',function(){
     shotMode=b.dataset.m;if(shooter===0&&phase==='aim') startPlayerMsg();sync();
   });});
   function startPlayerMsg(){turnNo--;startPlayer();}
   document.addEventListener('keydown',function(e){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
+    if(!$('qwrap').hidden) return;
     if(e.key===' '){if(e.target.tagName==='INPUT') return;e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();fire();}
     else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&canAim()&&e.target.tagName!=='INPUT'){
       e.preventDefault();var d=(e.shiftKey?5:1)*DEG;marker=norm(marker+(e.key==='ArrowLeft'?d:-d));sync();
