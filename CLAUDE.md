@@ -64,3 +64,11 @@ Phase 1 has a temporary "Test: how you fire" switch (Aim / Timing / Fast timing)
 - Raising `MAX_SCORE` to 59 needs Richard to redeploy `leaderboard.gs` (Manage deployments → edit → New version; the URL stays the same). Until then, a score over 49 is refused.
 - Mock-only test hooks: `SSDEBUG.doll()` places a doll now, and `SSDEBUG.drop(x)` drops a cow from 6 m above x.
 
+## Streak: trajectory preview
+- `STREAK` = 3 questions right on the first try in a row earn a path preview for that shot. The streak then starts over, and any answer that isn't a first try resets it. A first-try answer always means Aim, so `drawPreview()` draws the predicted path (dotted, accent blue, an × where it lands) from the R at the current speed, live as the R or speed changes. It ends at a tank, the doll or the ground. The HUD shows "Streak n/3", or "Path preview!" on that shot. The end card counts the previews earned (no points). Mock-only hook: `SSDEBUG.preview()`.
+
+## Driving
+- On your shot, before you fire (phase `aim`), you can drive: hold the ◀ / ▶ buttons in the Drive group of the controls bar, or hold A / D. You get `FUEL` = 10 m per turn at `DRIVE_V` = 4 m/s, and stay on your side (`YOU_X` = 3–38 m, so not over the middle hill). A fuel bar and readout show what's left. Tanks sit on the highest ground under their treads (`settle`), so driving onto a rise changes the launch height.
+- The computer drives 3–7 m (within `CPU_X` = 62–97 m) after it is hit, and its next shot waits until it has stopped. Craters still never form within 3 m of a tank's current position.
+- Mock-only hook: `SSDEBUG.cpuX()`.
+

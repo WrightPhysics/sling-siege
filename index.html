@@ -58,7 +58,7 @@ h1{font-size:1.35rem;margin:0;text-wrap:balance}
 canvas{display:block;max-width:100%;max-height:100%;touch-action:none}
 .stage{flex:1}
 /* controls bar under the battlefield */
-.bar{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(170px,1fr) minmax(200px,1.3fr) minmax(230px,1.3fr) auto;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;flex-shrink:0}
+.bar{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(130px,.8fr) minmax(150px,.9fr) minmax(160px,1fr) minmax(150px,1fr) auto;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;flex-shrink:0}
 .bar .row{display:flex;gap:10px;align-items:center}
 .bar .row input{flex:1}
 .group{display:flex;flex-direction:column;gap:8px}
@@ -161,6 +161,10 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .card small{color:var(--muted);font-size:.85rem;margin-top:auto}
 .modebtn{font:inherit;font-size:.85rem;font-weight:700;color:var(--accent);background:transparent;border:1.5px solid var(--accent);border-radius:8px;padding:4px 10px;cursor:pointer}
 .score b{font-size:1.6rem}
+.drive .row{display:flex;gap:8px}
+.drive .btn{flex:1;padding:8px 0;font-size:1rem;touch-action:none;user-select:none}
+.fuel{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.fuel div{height:100%;background:var(--accent);width:100%}
 /* practice */
 .practice{flex:1;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px}
 .practice .seg{grid-template-columns:repeat(6,auto);max-width:100%}
@@ -268,6 +272,13 @@ body:not(.mode-board) .board{display:none}
       </div>
     </div>
 
+    <div class="group drive">
+      <div class="label">Drive</div>
+      <div class="row"><button class="btn ghost" id="dL" aria-label="Drive left">◀</button><button class="btn ghost" id="dR" aria-label="Drive right">▶</button></div>
+      <div class="fuel"><div id="fuelBar"></div></div>
+      <span class="hint" id="fuelOut">fuel: 10 m</span>
+    </div>
+
     <div class="group">
       <button class="btn big" id="fire">Fire</button>
       <div class="hint" id="hint"></div>
@@ -279,7 +290,7 @@ body:not(.mode-board) .board{display:none}
 
     <div class="group">
       <button class="btn ghost" id="newMatch">New match</button>
-      <div class="hint">Space fires. In Aim, ← → move the release point (Shift: 5°).</div>
+      <div class="hint">Space fires. Hold A / D to drive. In Aim, ← → move the release point (Shift: 5°).</div>
     </div>
   </section>
 </div>
@@ -1067,8 +1078,15 @@ body:not(.mode-board) .board{display:none}
      stays for two of your shots. A cow that hits it, or lands within 2 m of it, knocks it flying: +5 if it was yours.
      The computer can knock it over too (no points), but doesn't aim for it. */
   var DOLL_H=4.5,DOLL_MAX=2,doll=null,dollsShown=0;
+  /* Streak: STREAK questions right on the first try in a row earn a trajectory preview for that shot (a dotted predicted
+     path that follows the release point and speed live); the streak then starts over. */
+  var STREAK=3,preview=false;
+  /* Driving: on your shot (before you fire) you can drive up to FUEL m, at DRIVE_V m/s, staying on your side (YOU_X).
+     The computer drives 3–7 m (within CPU_X) after it is hit. Tanks sit on the ground: y = the highest ground under the treads. */
+  var FUEL=10,DRIVE_V=4,YOU_X=[3,38],CPU_X=[62,97],driveDir=0;
+  function settle(t){t.y=Math.max(th(t.x-1.2),th(t.x),th(t.x+1.2));}
   var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
-  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,win:0,byType:b};}
+  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,win:0,streak:0,previews:0,byType:b};}
   // question types come from a shuffled bag, so a match covers every type before any repeats
   function nextType(){
     if(!bag.length){bag=Object.keys(TNAMES);for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=bag[i];bag[i]=bag[j];bag[j]=t;}}
@@ -1116,7 +1134,7 @@ body:not(.mode-board) .board{display:none}
       {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
     ];
     trails=[[],[]];over=null;proj=null;boom=null;last='–';turnNo=0;
-    stats=newStats();bag=[];matchId++;$('endwrap').hidden=true;doll=null;dollsShown=0;
+    stats=newStats();bag=[];matchId++;preview=false;$('endwrap').hidden=true;doll=null;dollsShown=0;
     startPlayer();
   }
   function pivot(t){return {x:t.x,y:t.y+TH+POST};}
@@ -1162,7 +1180,7 @@ body:not(.mode-board) .board{display:none}
   // a player turn starts with a question; its result decides how this shot is fired
   function startPlayer(){
     if(mode!=='play'||!$('signwrap').hidden){shooter=0;phase='idle';sync();return;}   // the match starts once you're in Play
-    turnNo++;shooter=0;phase='question';tanks[0].phi=-90*DEG;
+    turnNo++;shooter=0;phase='question';tanks[0].phi=-90*DEG;tanks[0].fuel=FUEL;driveDir=0;
     var newDoll=maybeDoll();
     say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.'+(newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+' bonus points!':''));
     sync();
@@ -1173,8 +1191,12 @@ body:not(.mode-board) .board{display:none}
         if(id!==matchId) return;
         record(stats,r);
         shotMode=r.tries===1?'aim':r.tries===2?'time':'fast';
+        stats.streak=r.tries===1?stats.streak+1:0;
+        preview=stats.streak>=STREAK;
+        if(preview){stats.streak=0;stats.previews++;}
         phase='aim';
-        say(r.tries===1?'Right on the first try: you get to aim! Drag the red R on the sling cam, set the speed, then Fire.'
+        say(preview?STREAK+' in a row! This shot shows its predicted path. Drag the red R and change the speed to see where your cow will land, then Fire.'
+          :r.tries===1?'Right on the first try: you get to aim! Drag the red R on the sling cam, set the speed, then Fire.'
           :r.tries===2?'Right on the second try: time your release. Set the speed, then press Release (or Space) at the right moment.'
           :'Wrong twice: fast timing (only 4× slow motion). Set the speed and let go at the right moment!');
         sync();
@@ -1190,6 +1212,7 @@ body:not(.mode-board) .board{display:none}
     sync();
   }
   function release(t,v){
+    preview=false;
     var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
     proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]]};
     t.shots++;phase='flight';
@@ -1207,6 +1230,8 @@ body:not(.mode-board) .board{display:none}
     if(!r.out){
       tanks.forEach(function(k,i){
         if(r.tank===i||Math.hypot(r.x-k.x,r.y-(k.y+0.9))<=BLAST){k.hp=Math.max(0,k.hp-1);hitAny.push(i);}
+        if(i===1&&hitAny.indexOf(1)>=0&&k.hp>0){   // the computer drives a few meters after it is hit
+          var gx;do{gx=k.x+(Math.random()<0.5?-1:1)*rand(3,7);}while(gx<CPU_X[0]||gx>CPU_X[1]);k.goal=gx;}
       });
       if(r.tank===undefined) crater(r.x,r.y,1.8);
       boom={x:r.x,y:r.y,t:0};
@@ -1259,6 +1284,7 @@ body:not(.mode-board) .board{display:none}
       ['Questions right on the second try ('+st.second+')','+'+st.second*PTS.second],
       ['Hits on the computer ('+st.hits+')','+'+st.hits*PTS.hit],
       ['Einstein doll bopped ('+st.dolls+')','+'+st.dolls*PTS.doll],
+      ['Path previews earned ('+STREAK+' in a row)',st.previews],
       ['Win bonus','+'+st.win*PTS.win]];
     var types=Object.keys(TNAMES).filter(function(k){return st.byType[k].n;}).map(function(k){var t=st.byType[k];
       return '<tr><td>'+TNAMES[k]+'</td><td>'+(t.first?t.first+' first try':'')+(t.first&&t.second?', ':'')+(t.second?t.second+' second try':'')+(!t.first&&!t.second?'not yet':'')+' (of '+t.n+')</td></tr>';}).join('');
@@ -1300,6 +1326,13 @@ body:not(.mode-board) .board{display:none}
   /* ---------- update ---------- */
   function update(dt){
     if(mode!=='play') return;
+    var me=tanks[0],cp=tanks[1];
+    if(driveDir&&shooter===0&&phase==='aim'&&me.fuel>0){
+      var dx=Math.min(DRIVE_V*dt,me.fuel),nx=Math.max(YOU_X[0],Math.min(YOU_X[1],me.x+driveDir*dx));
+      me.fuel-=Math.abs(nx-me.x);me.x=nx;sync();
+    }
+    if(cp.goal!==undefined){var s2=Math.sign(cp.goal-cp.x),st=DRIVE_V*dt;if(Math.abs(cp.goal-cp.x)<=st){cp.x=cp.goal;delete cp.goal;}else cp.x+=s2*st;}
+    settle(me);settle(cp);
     if(doll&&doll.fly){var f=doll.fly;f.t+=dt;f.vy-=G*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.spin*dt;if(f.t>3) doll=null;}
     if(phase==='aim'||phase==='armed'||phase==='cpu'){
       var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
@@ -1313,7 +1346,7 @@ body:not(.mode-board) .board{display:none}
       proj.trail.push([proj.x,proj.y]);
       proj.rot=(proj.rot||0)+dt*5*(proj.vx<0?-1:1);   // the cow tumbles as it flies
     } else if(phase==='boom'){
-      boom.t+=dt;if(boom.t>1) endShot();
+      boom.t+=dt;if(boom.t>1&&tanks[1].goal===undefined) endShot();   // wait for the computer to finish driving
     }
   }
 
@@ -1345,6 +1378,7 @@ body:not(.mode-board) .board{display:none}
     drawGround();
     tanks.forEach(drawTank);
     if(doll) drawDoll();
+    if(preview&&shooter===0&&(phase==='aim'||phase==='armed')) drawPreview();
     if(proj) drawStone(proj.x,proj.y);
     if(boom) drawBoom();
     drawCam();
@@ -1517,11 +1551,25 @@ body:not(.mode-board) .board{display:none}
     }
     ctx.restore();
   }
+  // the streak reward: where the cow would go if released at the R with the current speed
+  function drawPreview(){
+    var t=tanks[0],pv=pivot(t),x=pv.x+R*Math.cos(marker),y=pv.y+R*Math.sin(marker);
+    var p={x:x,y:y,vx:vSet*-Math.sin(marker),vy:vSet*Math.cos(marker),t:0,owner:0},r=null,pts=[[x,y]];
+    for(var i=0;i<1400&&!r;i++){r=step(p,0.01);if(i%3===0) pts.push([p.x,p.y]);}
+    if(r) pts.push([r.x,r.y]);
+    ctx.save();ctx.strokeStyle=col.accent;ctx.lineWidth=2.5;ctx.setLineDash([3,6]);ctx.lineCap='round';ctx.globalAlpha=0.85;
+    ctx.beginPath();pts.forEach(function(q,k){if(k)ctx.lineTo(px(q[0]),py(q[1]));else ctx.moveTo(px(q[0]),py(q[1]));});ctx.stroke();ctx.restore();
+    if(r&&!r.out){var X=px(r.x),Y=py(r.y);ctx.strokeStyle=col.accent;ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(X-7,Y-7);ctx.lineTo(X+7,Y+7);ctx.moveTo(X+7,Y-7);ctx.lineTo(X-7,Y+7);ctx.stroke();}
+  }
   function drawHud(){
     var x=W-16,y=26;
     text('Turn '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
     text(shooter===0?(phase==='question'?'Your question':'Your shot'):'Computer’s shot',x,y+22,14,shooter===0?col.accent:col.cpu,'right',true);
-    if(stats) text('Score '+stats.score,x,y+46,15,col.ink,'right',true);
+    if(stats){
+      text('Score '+stats.score,x,y+46,15,col.ink,'right',true);
+      text(preview?'Path preview!':'Streak '+stats.streak+'/'+STREAK,x,y+68,13,preview?col.accent:col.muted,'right',true);
+    }
   }
   function drawOver(){
     ctx.save();rrect(W/2-190,H/2-70,380,120,14);ctx.fillStyle=col.panel;ctx.globalAlpha=0.96;ctx.fill();ctx.globalAlpha=1;
@@ -1535,6 +1583,10 @@ body:not(.mode-board) .board{display:none}
   function sync(){
     var mine=shooter===0&&phase==='aim';
     $('spd').disabled=!mine;
+    var fuel=tanks?Math.max(0,tanks[0].fuel||0):0;
+    $('dL').disabled=$('dR').disabled=!mine||fuel<=0;
+    $('fuelBar').style.width=(fuel/FUEL*100)+'%';
+    $('fuelOut').textContent='fuel: '+fuel.toFixed(1)+' m';
     $('vOut').textContent=vSet.toFixed(1)+' m/s';
     $('perOut').textContent='1 turn: '+(2*Math.PI*R/vSet).toFixed(2)+' s';
     $('lastOut').textContent=last;
@@ -1703,11 +1755,22 @@ body:not(.mode-board) .board{display:none}
   // test hook, only with ?lb=mock: SSDEBUG.end(true) ends the match now (true = you win)
   if(SSLB.mock) window.SSDEBUG={end:function(win){if(win) tanks[1].hp=0;proj=null;boom=null;finish();},
     doll:function(){doll=null;maybeDoll(true);return doll.x;},
+    cpuX:function(){return tanks[1].x;},
+    preview:function(){$('qwrap').hidden=true;shooter=0;shotMode='aim';phase='aim';preview=true;sync();},
     drop:function(x){$('qwrap').hidden=true;proj={x:x,y:th(x)+6,vx:0,vy:0,t:1,owner:0,trail:[[x,th(x)+6]]};shooter=0;phase='flight';}};
   if(SSLB.on()){$('boardCard').hidden=false;document.documentElement.style.setProperty('--ncards',3);SSLB.flush();}
 
+  [['dL',-1],['dR',1]].forEach(function(b){
+    var el=$(b[0]);
+    el.addEventListener('pointerdown',function(e){e.preventDefault();driveDir=b[1];el.setPointerCapture(e.pointerId);});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){el.addEventListener(ev,function(){driveDir=0;});});
+  });
+  document.addEventListener('keyup',function(e){var k=e.key.toLowerCase();if((k==='a'&&driveDir<0)||(k==='d'&&driveDir>0)) driveDir=0;});
+  window.addEventListener('blur',function(){driveDir=0;});
   document.addEventListener('keydown',function(e){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
+    var k0=e.key.toLowerCase();
+    if((k0==='a'||k0==='d')&&e.target.tagName!=='INPUT'&&$('qwrap').hidden&&$('signwrap').hidden&&mode==='play'){driveDir=k0==='a'?-1:1;return;}
     if(!$('qwrap').hidden||!$('endwrap').hidden||!$('signwrap').hidden||!$('menu').hidden||mode!=='play') return;
     if(e.key===' '){if(e.target.tagName==='INPUT') return;e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();fire();}
     else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&canAim()&&e.target.tagName!=='INPUT'){
