@@ -120,6 +120,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .q-num{display:flex;align-items:center;gap:8px}
 .q-num input{font:inherit;font-size:1.1rem;width:140px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
 .sol{border-left:3px solid var(--good);padding:6px 10px;font-size:.95rem;background:var(--floor);display:flex;flex-direction:column;gap:4px}
+.sol-diag{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:4px}
+.sol-diag>div{display:flex;flex-direction:column;gap:2px}
+.sol-diag svg{max-width:100%;height:auto}
 details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9rem}
 #qDone{align-self:flex-start;min-width:160px}
 /* diagrams */
@@ -994,8 +997,11 @@ body:not(.mode-board) .board{display:none}
     }
   }
   function lockNum(){$('qIn').disabled=true;$('qCheck').disabled=true;}
+  // every ΣF = ma solution starts from the diagrams (Richard's rule): the correct FBD and VAD come first, then the math
   function showSteps(open){
-    var html='<div class="sol">'+q.steps.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div>';
+    var diag=q.sc&&!q.sc.noFBD&&!q.sc.noVAD?'<div class="sol-diag"><div><span class="label">1 · FBD</span>'+fbdSVG(q.sc.forces,{w:200,h:170,surface:q.sc.surface})+'</div>'+
+      '<div><span class="label">2 · VAD</span>'+vadSVG(q.sc.forces,{w:200,h:170})+'</div></div><div class="label">3 · Solve</div>':'';
+    var html='<div class="sol">'+diag+q.steps.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div>';
     $('qSol').innerHTML=open?html:'<details><summary>Show the worked solution</summary>'+html+'</details>';
   }
   function openId(id,onDone){var p=parseId(id);if(!p) return false;open(p.type,onDone,p.seed);return true;}
