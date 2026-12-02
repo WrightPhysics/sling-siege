@@ -411,13 +411,10 @@ body:not(.mode-board) .board{display:none}
       out+='<circle class="ring" cx="'+r1(s0[0])+'" cy="'+r1(s0[1])+'" r="9"/>';
       labels.push({x:s0[0]+14,y:s0[1]-16,nx:0.7,ny:-0.7,net:'Σ<tspan font-style="italic">F</tspan> = 0'});
     } else {
+      // ΣF runs exactly from the first tail to the last head; only an all-collinear VAD draws it beside the others
       var us=unit(sum),sn=[-us[1],us[0]],ss,shift=0;
       if(collinear){ss=dot(sn,perp)>0?-1:1;shift=14;}
-      else{
-        ss=outSide([0,0],sum,sn,0);
-        // ΣF along the same line as a force: draw it beside that force, on the outside
-        if(order.some(function(f){return Math.abs(dot(unit(f.d),us))>0.99;})) shift=10;
-      }
+      else ss=outSide([0,0],sum,sn,0);
       var s1=P(sum),dx2=sn[0]*shift*ss,dy2=-sn[1]*shift*ss;
       out+=fArrow(s0[0]+dx2,s0[1]+dy2,s1[0]+dx2,s1[1]+dy2,3,'net');
       labels.push({x:(s0[0]+s1[0])/2+dx2+sn[0]*16*ss,y:(s0[1]+s1[1])/2+dy2-sn[1]*16*ss,nx:sn[0]*ss,ny:-sn[1]*ss,net:'Σ<tspan font-style="italic">F</tspan>'});
@@ -438,17 +435,6 @@ body:not(.mode-board) .board{display:none}
     });
     return svg(W,H,out,'diag');
   }
-  // tail-to-tail "VAD" distractor: all forces from one point and ΣF from that point
-  function tailSVG(forces,sum,o){
-    o=o||{};var W=o.w||230,H=o.h||200,cx=W/2,cy=H/2,big=0,out='';
-    forces.forEach(function(f){big=Math.max(big,f.mag);});big=Math.max(big,Math.hypot(sum[0],sum[1]));
-    var k=(Math.min(W,H)/2-30)/big;
-    forces.forEach(function(f){var u=unit(f.d),x2=cx+f.d[0]*f.mag*k,y2=cy-f.d[1]*f.mag*k;out+=wArrow(cx,cy,x2,y2,2.6,'fv');out+=fLabel(f.sub,x2+u[0]*12,y2-u[1]*12,u[0],15);});
-    var us=unit(sum);out+=fArrow(cx,cy,cx+sum[0]*k,cy-sum[1]*k,3,'net');
-    out+=sfLabel(cx+sum[0]*k-us[1]*16,cy-sum[1]*k-us[0]*16,-us[1],15);
-    return svg(W,H,out,'diag');
-  }
-
   /* ---------- sketches (320 x 200): no vectors, only paths, objects and words ---------- */
   function pathHead(cx,cy,r,deg,ccw){
     var a=deg*D2,x=cx+r*Math.cos(a),y=cy-r*Math.sin(a),tx=-Math.sin(a)*(ccw?1:-1),ty=-Math.cos(a)*(ccw?1:-1),nx=-ty,ny=tx;
@@ -737,9 +723,14 @@ body:not(.mode-board) .board{display:none}
     var nonG=fs.filter(function(f){return f.sub[0]!=='g';}),closed=null;
     nonG.forEach(function(f){var u=unit(f.d),nm=f.mag-dot(sum,u);if(!closed&&nm>0&&Math.abs(dot(sum,u))>0.9*Math.hypot(sum[0],sum[1])) closed=fs.map(function(h){return h===f?{sub:h.sub,d:h.d,mag:nm}:h;});});
     if(closed) list.push({html:vadSVG(closed,{w:220,h:190,closed:true}),ok:false,why:'This VAD ends where it started (Σ<i>F</i> = 0), but the velocity is changing, so the forces can’t be balanced.'});
-    if(list.length<4) list.push({html:tailSVG(fs,sum,o),ok:false,why:'That is not a VAD: the forces have to be added head to tail.'});
+    // a VAD with one force left out (when there is room for a fourth option)
+    if(list.length<4){
+      var gone=pick(nonG);
+      list.push({html:vadSVG(fs.filter(function(f){return f!==gone;}),o),ok:false,
+        why:'A force is missing. Every force on the FBD appears exactly once in the VAD.'});
+    }
     var fbd='<div class="mini"><div class="label">FBD</div>'+fbdSVG(fs,{w:200,h:170,surface:sc.surface})+'</div>';
-    return {type:'vad',sc:sc,model:sc.model,title:'Pick the VAD',prompt:'Here is the '+sc.obj+'’s FBD. Which VAD (vector addition diagram) is correct?',
+    return {type:'vad',sc:sc,model:sc.model,title:'Pick the VAD',prompt:'You have been provided the FBD of the '+sc.obj+'. Which VAD (vector addition diagram) is correct?',
       left:leftFor(sc,fbd),kind:'choice',choices:shuffle(list.slice(0,4)),
       explain:'Add the forces head to tail without turning them; Σ<i>F</i> runs from the first tail to the last head.'};
   }
