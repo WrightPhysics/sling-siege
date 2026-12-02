@@ -1013,7 +1013,7 @@ body:not(.mode-board) .board{display:none}
     if(p.action==='submit'){
       var st=mStudents(cls).filter(function(s){return s.id===p.sid;})[0];
       if(!st) return {ok:false,error:'That name is not on the class roster.'};
-      var sc=parseInt(p.score,10);if(!(sc>=0&&sc<=59)) return {ok:false,error:'That score is not possible.'};
+      var sc=parseInt(p.score,10);if(!(sc>=0&&sc<=74)) return {ok:false,error:'That score is not possible.'};
       var rows=load('ss.mock.scores')||[];rows.push({t:Date.now(),cls:cls,sid:st.id,name:st.name,score:sc});save('ss.mock.scores',rows);
       var b=mBest(cls),me=b.filter(function(r){return r.id===st.id;})[0];
       return {ok:true,cls:cls,name:st.name,best:me.score,rank:me.rank,of:b.length,board:mStrip(b,st.id)};
@@ -1071,7 +1071,13 @@ body:not(.mode-board) .board{display:none}
   var mode=null,matchId=0,bag=[],stats;
   /* Scoring (Play): model choice right +1, question right first try +3, second try +1, each hit on the computer +5, win +10.
      How you fire comes from the question: first try = Aim, second try = Timing (8x), wrong twice = Fast timing (4x). */
-  var PTS={model:1,first:3,second:1,hit:5,win:10,doll:5};
+  var PTS={model:1,first:3,second:1,win:10,doll:5};
+  /* A hit on the computer scores by accuracy: how far from the middle of its tank (left or right) the cow lands.
+     Cows come down from above, so this is the horizontal distance; a cow on the middle of the roof is a bullseye.
+     Any hit still does one health dot of damage. */
+  var HIT_BANDS=[[0.75,10,'Bullseye!'],[1.5,7,'Great shot!'],[2.25,5,'Hit!'],[99,3,'Hit!']];
+  function hitPoints(d){for(var i=0;i<HIT_BANDS.length;i++) if(d<=HIT_BANDS[i][0]) return HIT_BANDS[i];}
+  var pops=[];   // floating "+10" labels at impacts
   /* The Einstein doll (a nod to the doll that turns up in Pivot Interactives videos): our own drawing of a doll with wild
      white hair, a mustache, a yellow sweater and gray trousers, drawn giant (DOLL_H = 4.5 m) so it reads on the field. At most DOLL_MAX times a match it wanders onto the field
      between the tanks at the start of one of your turns (from turn 2, 35% chance; for sure by turn 5 if it hasn't yet) and
@@ -1086,7 +1092,7 @@ body:not(.mode-board) .board{display:none}
   var FUEL=10,DRIVE_V=4,YOU_X=[3,38],CPU_X=[62,97],driveDir=0;
   function settle(t){t.y=Math.max(th(t.x-1.2),th(t.x),th(t.x+1.2));}
   var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
-  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,win:0,streak:0,previews:0,byType:b};}
+  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,hitPts:0,win:0,streak:0,previews:0,byType:b};}
   // question types come from a shuffled bag, so a match covers every type before any repeats
   function nextType(){
     if(!bag.length){bag=Object.keys(TNAMES);for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=bag[i];bag[i]=bag[j];bag[j]=t;}}
@@ -1134,7 +1140,7 @@ body:not(.mode-board) .board{display:none}
       {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
     ];
     trails=[[],[]];over=null;proj=null;boom=null;last='–';turnNo=0;
-    stats=newStats();bag=[];matchId++;preview=false;$('endwrap').hidden=true;doll=null;dollsShown=0;
+    stats=newStats();bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
     startPlayer();
   }
   function pivot(t){return {x:t.x,y:t.y+TH+POST};}
@@ -1237,8 +1243,13 @@ body:not(.mode-board) .board{display:none}
       boom={x:r.x,y:r.y,t:0};
     } else boom={x:Math.max(0,Math.min(WW,r.x)),y:-99,t:0};
     var who=owner===0?'You':'The computer',msg;
-    if(owner===0&&hitAny.indexOf(1)>=0){stats.hits++;stats.score+=PTS.hit;}
-    if(hitAny.indexOf(1-owner)>=0) msg=owner===0?'Hit! +'+PTS.hit+' points. The computer’s tank took damage.':'The computer hit your tank!';
+    var band=null;
+    if(owner===0&&hitAny.indexOf(1)>=0){
+      var dc=Math.abs(r.x-tanks[1].x);band=hitPoints(dc);
+      stats.hits++;stats.hitPts+=band[1];stats.score+=band[1];
+      pops.push({x:r.x,y:r.y+1,text:'+'+band[1],big:band[1]===10,t:0});
+    }
+    if(hitAny.indexOf(1-owner)>=0) msg=owner===0?band[2]+' +'+band[1]+' points ('+dc.toFixed(1)+' m from the middle of the computer’s tank).':'The computer hit your tank!';
     else if(hitAny.indexOf(owner)>=0) msg=owner===0?'Ouch, you hit your own tank!':'The computer hit itself!';
     else if(r.out) msg=who+(r.x<0?' threw it off the left edge.':r.x>WW?' threw it off the right edge.':' missed.');
     else{
@@ -1249,7 +1260,7 @@ body:not(.mode-board) .board{display:none}
     if(dollHit){
       var away=doll.x>=r.x?1:-1;
       doll.fly={t:0,x:doll.x,y:th(doll.x),vx:away*rand(5,8),vy:rand(13,17),rot:0,spin:away*rand(8,12)};
-      if(owner===0){stats.dolls++;stats.score+=PTS.doll;msg='Bonk! You hit the Einstein doll: +'+PTS.doll+'. '+(r.doll?'':msg);}
+      if(owner===0){stats.dolls++;stats.score+=PTS.doll;pops.push({x:doll.x,y:th(doll.x)+DOLL_H+1,text:'+'+PTS.doll,t:0});msg='Bonk! You hit the Einstein doll: +'+PTS.doll+'. '+(r.doll?'':msg);}
       else msg='The computer knocked over the Einstein doll. '+(r.doll?'':msg);
     }
     if(owner===0) last=msg;
@@ -1282,7 +1293,7 @@ body:not(.mode-board) .board{display:none}
       ['Model choices right ('+st.model+' of '+st.n+')','+'+st.model*PTS.model],
       ['Questions right on the first try ('+st.first+')','+'+st.first*PTS.first],
       ['Questions right on the second try ('+st.second+')','+'+st.second*PTS.second],
-      ['Hits on the computer ('+st.hits+')','+'+st.hits*PTS.hit],
+      ['Hits on the computer ('+st.hits+', closer to the center = more points)','+'+st.hitPts],
       ['Einstein doll bopped ('+st.dolls+')','+'+st.dolls*PTS.doll],
       ['Path previews earned ('+STREAK+' in a row)',st.previews],
       ['Win bonus','+'+st.win*PTS.win]];
@@ -1333,6 +1344,7 @@ body:not(.mode-board) .board{display:none}
     }
     if(cp.goal!==undefined){var s2=Math.sign(cp.goal-cp.x),st=DRIVE_V*dt;if(Math.abs(cp.goal-cp.x)<=st){cp.x=cp.goal;delete cp.goal;}else cp.x+=s2*st;}
     settle(me);settle(cp);
+    pops.forEach(function(q){q.t+=dt;});pops=pops.filter(function(q){return q.t<1.8;});
     if(doll&&doll.fly){var f=doll.fly;f.t+=dt;f.vy-=G*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.spin*dt;if(f.t>3) doll=null;}
     if(phase==='aim'||phase==='armed'||phase==='cpu'){
       var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
@@ -1381,6 +1393,8 @@ body:not(.mode-board) .board{display:none}
     if(preview&&shooter===0&&(phase==='aim'||phase==='armed')) drawPreview();
     if(proj) drawStone(proj.x,proj.y);
     if(boom) drawBoom();
+    pops.forEach(function(q){ctx.save();ctx.globalAlpha=Math.max(0,1-q.t/1.8);
+      text(q.text,px(q.x),py(q.y)-q.t*40,q.big?30:22,col.accent,'center',true);ctx.restore();});
     drawCam();
     drawHud();
     if(over) drawOver();
