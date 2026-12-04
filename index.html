@@ -77,6 +77,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--vel);outline-of
 .tile b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile span{font-size:.78rem;color:var(--muted)}
 .tile.wide b{font-size:1rem;white-space:normal}
+.testbar{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.9rem;color:var(--muted);padding:6px 10px;border:1px dashed var(--line);border-radius:8px;margin-top:6px}
+.testbar b{color:var(--ink)}
+.testbar select{font:inherit;padding:3px 6px}
+.tile small{display:block;font-size:.85rem;color:var(--ink);font-variant-numeric:tabular-nums;margin:2px 0}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .hint{font-size:.85rem;color:var(--muted)}
 .test{border:1.5px dashed var(--line);border-radius:10px;padding:10px}
@@ -206,6 +210,9 @@ body:not(.mode-board) .board{display:none}
 .end table{border-collapse:collapse;width:100%;margin:10px 0;font-size:.98rem}
 .end td{padding:5px 8px;border-bottom:1px solid var(--line)}
 .end td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.end table.shots th{text-align:left;font-size:.8rem;color:var(--muted);font-weight:700;padding:4px 8px;border-bottom:1px solid var(--line)}
+.end table.shots td{font-variant-numeric:tabular-nums}
+.end table.shots td:last-child{text-align:left;font-weight:400}
 .end .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
 @media (max-width:1000px){
   html,body{height:auto}
@@ -238,6 +245,9 @@ body:not(.mode-board) .board{display:none}
       <h1>Sling Siege</h1>
       <div class="caption" id="caption" aria-live="polite"></div>
       <span class="who" id="who" hidden></span>
+      <div class="testbar" id="testbar" hidden><b>Test mode</b> (no questions, nothing saved) · How you fire:
+        <select id="testFire" aria-label="How you fire in test mode"><option value="aim">Aim</option><option value="preview">Aim with path preview</option><option value="time">Timing</option><option value="fast">Fast timing</option></select>
+        <button class="btn ghost" id="testDoll">Einstein doll now</button></div>
       <button class="modebtn" id="changeMode">Change mode</button>
     </div>
     <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="Your sling tank on the left and the computer's tank on the right, across hilly ground. A sling cam at the top left shows your sling up close."></canvas></div>
@@ -287,7 +297,7 @@ body:not(.mode-board) .board{display:none}
       <div class="hint" id="hint"></div>
     </div>
 
-    <div class="tile wide"><b id="lastOut">–</b><span>last shot</span></div>
+    <div class="tile wide"><b id="lastOut">–</b><small id="lastUsed"></small><span>last shot</span></div>
 
     <div class="tile score"><b id="scoreOut">0</b><span id="scoreSub">score</span></div>
 
@@ -1115,8 +1125,13 @@ body:not(.mode-board) .board{display:none}
   var CAM={x:139,y:152,r:80,box:[14,14,250,268]};   // sling cam inset (canvas px)
   var DEG=Math.PI/180;
 
+  var KEEP_TRAILS=3,lastUsed='',MM_DT=0.25,EASE=0.9,lastMM=null;   // MM_DT: motion-map time step on the field (s); EASE: launch ease (s)   // how many of your trails stay on the field
   var tanks,turnNo,phase,shooter,proj,boom,cpu,shotMode='aim',vSet=18,marker=-45*DEG,last='–',over=null,trails=[[],[]];
   var mode=null,matchId=0,bag=[],stats;
+  /* Gameplay test mode (?test, for teachers): Play with no questions. A bar under the header picks how you fire
+     (Aim, Aim with the path preview, Timing, Fast timing) and can bring the Einstein doll on now. No sign-in, and
+     nothing is ever saved. */
+  var TEST=/[?&]test\b/.test(location.search),testFire='aim';
   /* Scoring (Play): model choice right +1, question right first try +3, second try +1, each hit on the computer +5, win +10.
      How you fire comes from the question: first try = Aim, second try = Timing (8x), wrong twice = Fast timing (4x). */
   var PTS={model:1,first:3,second:1,win:10,doll:5};
@@ -1140,7 +1155,7 @@ body:not(.mode-board) .board{display:none}
   var FUEL=10,DRIVE_V=4,YOU_X=[3,38],CPU_X=[62,97],driveDir=0;
   function settle(t){t.y=Math.max(th(t.x-1.2),th(t.x),th(t.x+1.2));}
   var TNAMES={dir:'Which way?',fbd:'Pick the FBD',vad:'Pick the VAD',graph:'v–t graph',solve:'Solve it'};
-  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,hitPts:0,win:0,streak:0,previews:0,byType:b};}
+  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,hitPts:0,win:0,streak:0,previews:0,byType:b,shots:[]};}
   // question types come from a shuffled bag, so a match covers every type before any repeats
   function nextType(){
     if(!bag.length){bag=Object.keys(TNAMES);for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=bag[i];bag[i]=bag[j];bag[j]=t;}}
@@ -1162,6 +1177,7 @@ body:not(.mode-board) .board{display:none}
   }
   function px(x){return x*S;}
   function py(y){return GY-y*S;}
+  function playRate(p){var s0=p.slow0||1;return p.wall>=EASE?1:Math.exp(-Math.log(s0)*(1-p.wall/EASE));}
   function slowNow(){return shooter===0&&shotMode==='fast'?FAST_SLOW:SLOW;}
   function norm(a){a=a%(2*Math.PI);if(a>Math.PI)a-=2*Math.PI;if(a<=-Math.PI)a+=2*Math.PI;return a;}
 
@@ -1187,7 +1203,7 @@ body:not(.mode-board) .board{display:none}
       {name:'You',x:pads[0].x,y:pads[0].y,dir:1,hp:MAXHP,phi:-90*DEG,shots:0},
       {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
     ];
-    trails=[[],[]];over=null;proj=null;boom=null;last='–';turnNo=0;
+    trails=[[],[]];over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;
     stats=newStats();bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
     startPlayer();
   }
@@ -1239,6 +1255,11 @@ body:not(.mode-board) .board{display:none}
     say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.'+(newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+' bonus points!':''));
     sync();
     var id=matchId;
+    if(TEST){
+      shotMode=testFire==='preview'?'aim':testFire;preview=testFire==='preview';phase='aim';
+      say('Test mode, turn '+turnNo+' of '+TURNS+': '+(shotMode==='aim'?'drag the red R, set the speed, then Fire.':'set the speed, then Release at the right moment.')+(newDoll?' The Einstein doll is out.':''));
+      sync();return;
+    }
     setTimeout(function(){
       if(id!==matchId||mode!=='play'||phase!=='question') return;
       window.SSQ.open(nextType(),function(r){
@@ -1268,7 +1289,7 @@ body:not(.mode-board) .board{display:none}
   function release(t,v){
     preview=false;
     var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
-    proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]]};
+    proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]],v:v,ang:Math.atan2(u.y,u.x*t.dir)/DEG,pv:pivot(t),phi0:t.phi,x0:p.x,y0:p.y,ux:u.x,uy:u.y,slow0:slowNow(),wall:0};
     t.shots++;phase='flight';
     say(owner===0?'Released! Now it is a projectile.':'The computer let its cow fly!');
     sync();
@@ -1280,7 +1301,11 @@ body:not(.mode-board) .board{display:none}
   }
   function explode(r){
     var owner=proj.owner,foe=tanks[1-owner],me=tanks[owner],hitAny=[];
-    trails[owner]=proj.trail;proj=null;
+    var shot=owner===0&&proj.v?{v:proj.v,ang:proj.ang}:null;
+    if(proj.ux!==undefined){proj.trail.mm={x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:owner};lastMM=proj.trail.mm;}
+    if(owner===0){trails[0].push({pts:proj.trail,n:stats.shots.length+1});if(trails[0].length>KEEP_TRAILS) trails[0].shift();}
+    else trails[1]=proj.trail;
+    proj=null;
     if(!r.out){
       tanks.forEach(function(k,i){
         if(r.tank===i||Math.hypot(r.x-k.x,r.y-(k.y+0.9))<=BLAST){k.hp=Math.max(0,k.hp-1);hitAny.push(i);}
@@ -1297,22 +1322,39 @@ body:not(.mode-board) .board{display:none}
       stats.hits++;stats.hitPts+=band[1];stats.score+=band[1];
       pops.push({x:r.x,y:r.y+1,text:'+'+band[1],big:band[1]===10,t:0});
     }
-    if(hitAny.indexOf(1-owner)>=0) msg=owner===0?band[2]+' +'+band[1]+' points ('+dc.toFixed(1)+' m from the middle of the computer’s tank).':'The computer hit your tank!';
-    else if(hitAny.indexOf(owner)>=0) msg=owner===0?'Ouch, you hit your own tank!':'The computer hit itself!';
-    else if(r.out) msg=who+(r.x<0?' threw it off the left edge.':r.x>WW?' threw it off the right edge.':' missed.');
+    var res;   // the short result for your shot table
+    if(hitAny.indexOf(1-owner)>=0){
+      if(owner===0){var side=dc<0.05?'':(r.x<tanks[1].x?' left of':' right of');
+        msg=band[2]+' +'+band[1]+' points: '+(side?dc.toFixed(1)+' m'+side:'right at')+' the middle of the computer’s tank.';
+        res=band[2].replace('!','')+', '+(side?dc.toFixed(1)+' m'+side.replace(' of','')+' of the middle':'dead center')+' (+'+band[1]+')';}
+      else msg='The computer hit your tank!';
+    }
+    else if(hitAny.indexOf(owner)>=0){msg=owner===0?'Ouch, you hit your own tank!':'The computer hit itself!';res='Hit your own tank';}
+    else if(r.out){msg=who+(r.x<0?' threw it off the left edge.':r.x>WW?' threw it off the right edge.':' missed.');res=r.x<0?'Off the left edge':r.x>WW?'Off the right edge':'Missed';}
     else{
       var d=(r.x-foe.x)*me.dir;   // + means past the target
       msg=who+' missed: '+Math.abs(d).toFixed(1)+' m '+(d<0?'short':'long')+'.';
+      res='Missed, '+Math.abs(d).toFixed(1)+' m '+(d<0?'short':'long');
     }
     var dollHit=doll&&!doll.fly&&!r.out&&(r.doll||Math.hypot(r.x-doll.x,r.y-(th(doll.x)+1.5))<2.2);
     if(dollHit){
       var away=doll.x>=r.x?1:-1;
       doll.fly={t:0,x:doll.x,y:th(doll.x),vx:away*rand(5,8),vy:rand(13,17),rot:0,spin:away*rand(8,12)};
-      if(owner===0){stats.dolls++;stats.score+=PTS.doll;pops.push({x:doll.x,y:th(doll.x)+DOLL_H+1,text:'+'+PTS.doll,t:0});msg='Bonk! You hit the Einstein doll: +'+PTS.doll+'. '+(r.doll?'':msg);}
+      if(owner===0){stats.dolls++;stats.score+=PTS.doll;pops.push({x:doll.x,y:th(doll.x)+DOLL_H+1,text:'+'+PTS.doll,t:0});msg='Bonk! You hit the Einstein doll: +'+PTS.doll+'. '+(r.doll?'':msg);
+        res='Einstein doll (+'+PTS.doll+')'+(r.doll?'':'; '+res.charAt(0).toLowerCase()+res.slice(1));}
       else msg='The computer knocked over the Einstein doll. '+(r.doll?'':msg);
     }
-    if(owner===0) last=msg;
-    say(msg);phase='boom';sync();
+    // your shot: what you used, so the release point and speed connect to where the cow landed
+    var used=shot?'You used v = '+shot.v.toFixed(1)+' m/s, launched '+angWords(shot.ang)+'.':'';
+    if(shot) stats.shots.push({v:shot.v,ang:shot.ang,res:res});
+    if(owner===0){last=msg;lastUsed=used;}
+    say(used?msg+' '+used:msg);phase='boom';sync();
+  }
+  // the launch direction in words: degrees above or below the horizontal, toward the computer
+  function angWords(a){
+    if(Math.abs(a)>90.5) return 'backward, away from the computer';
+    var n=Math.round(Math.abs(a));
+    return n===0?'level (0°)':n+'° '+(a>0?'above':'below')+' the horizontal';
   }
   function crater(cx,cy,r){
     for(var i=0;i<NX;i++){
@@ -1350,6 +1392,8 @@ body:not(.mode-board) .board{display:none}
     $('endcard').innerHTML='<h2>'+over+'</h2><div>You '+tanks[0].hp+' ♥ · Computer '+tanks[1].hp+' ♥</div>'+
       '<div class="big">'+st.score+' points</div>'+
       '<table>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('')+'</table>'+
+      (st.shots.length?'<div class="label">Your shots</div><table class="shots"><tr><th>#</th><th>Speed</th><th>Launch angle</th><th>Result</th></tr>'+
+        st.shots.map(function(s,i){return '<tr><td>'+(i+1)+'</td><td>'+s.v.toFixed(1)+' m/s</td><td>'+angWords(s.ang).replace(' above the horizontal',' up').replace(' below the horizontal',' down').replace(', away from the computer','')+'</td><td>'+s.res+'</td></tr>';}).join('')+'</table>':'')+
       '<div class="label">By question type</div><table>'+types+'</table>'+
       '<div id="lbBox"></div>'+
       '<div class="hint">Question IDs this match: '+(st.ids||[]).join(', ')+'</div>'+
@@ -1401,6 +1445,10 @@ body:not(.mode-board) .board{display:none}
       if(phase==='cpu'){cpu.wait-=dt;if(cpu.wait<=0&&passed(t.dir,phi0,phi1,cpu.phi)){t.phi=cpu.phi;release(t,v);return;}}
       t.phi=norm(phi1);
     } else if(phase==='flight'){
+      // the sling spins in slow motion, so the flight starts at that same slow motion and eases to real time over
+      // EASE s (exponentially), so the cow doesn't seem to jump to a new speed as it lets go; only playback changes
+      proj.wall=(proj.wall||0)+dt;
+      var rate=playRate(proj);dt*=rate;
       var n=Math.ceil(dt/0.002),h=dt/n;
       for(var i=0;i<n;i++){var r=step(proj,h);if(r){proj.trail.push([r.x,r.y]);explode(r);return;}}
       proj.trail.push([proj.x,proj.y]);
@@ -1454,14 +1502,25 @@ body:not(.mode-board) .board{display:none}
     ctx.beginPath();for(i=0;i<NX;i++){if(i)ctx.lineTo(px(i*DX),py(terr[i]));else ctx.moveTo(0,py(terr[0]));}
     ctx.strokeStyle=col['ground-edge'];ctx.lineWidth=2.5;ctx.stroke();
   }
+  // your last KEEP_TRAILS trails stay, fading with age, each numbered at its landing point (the numbers match the shot
+  // table on the end card); the computer keeps only its last trail
   function drawTrails(){
     ctx.save();ctx.setLineDash([2,6]);ctx.lineWidth=2;
-    [0,1].forEach(function(i){
-      var tr=proj&&proj.owner===i?proj.trail:trails[i];if(!tr||tr.length<2) return;
-      ctx.globalAlpha=proj&&proj.owner===i?0.9:0.35;
-      ctx.strokeStyle=i===0?col.accent:col.cpu;ctx.beginPath();
-      tr.forEach(function(p,k){if(k)ctx.lineTo(px(p[0]),py(p[1]));else ctx.moveTo(px(p[0]),py(p[1]));});ctx.stroke();
-    });
+    function line(tr,c,a){if(!tr||tr.length<2) return;ctx.globalAlpha=a;ctx.strokeStyle=c;ctx.beginPath();
+      tr.forEach(function(p,k){if(k)ctx.lineTo(px(p[0]),py(p[1]));else ctx.moveTo(px(p[0]),py(p[1]));});ctx.stroke();}
+    var mine=trails[0],flying=proj&&proj.owner===0;
+    mine.forEach(function(h,k){var age=mine.length-1-k+(flying?1:0);line(h.pts,col.accent,[0.45,0.28,0.16,0.1][Math.min(age,3)]);});
+    line(proj&&proj.owner===1?proj.trail:trails[1],col.cpu,proj&&proj.owner===1?0.9:0.35);
+    if(flying) line(proj.trail,col.accent,0.9);
+    // motion map: faint cows every MM_DT s along the shot in the air, or else along the last shot
+    var mm=proj&&proj.ux!==undefined?{x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:proj.owner}:lastMM;
+    if(mm){ctx.setLineDash([]);ctx.globalAlpha=proj?0.32:0.22;
+      for(var j=1;j*MM_DT<mm.tEnd-1e-9;j++){var tt=j*MM_DT,X=mm.x0+mm.ux*tt,Y=mm.y0+mm.uy*tt-0.5*G*tt*tt;
+        if(X<0||X>WW) continue;cow(px(X),py(Y),6.5,5*tt*(mm.ux<0?-1:1),mm.ux<0);}
+      ctx.globalAlpha=1;}
+    ctx.setLineDash([]);
+    mine.forEach(function(h,k){var e=h.pts[h.pts.length-1],age=mine.length-1-k+(flying?1:0);
+      ctx.globalAlpha=age?0.6:1;text(String(h.n),px(Math.max(1,Math.min(WW-1,e[0]))),Math.max(10,py(e[1])-12),12,col.accent,'center',true);});
     ctx.restore();
   }
   /* The projectile is a spherical cow (drawn here, our own art): a round spotted body, a small head with horns, ears and
@@ -1573,7 +1632,9 @@ body:not(.mode-board) .board{display:none}
     ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.stroke();
     text('Sling cam: '+(shooter===0?'your sling':'the computer'),b[0]+12,b[1]+16,13,col.ink,'left',true,col.panel);
     var spd=shooter===0?vSet:cpu?cpu.v:vSet;
-    text(slowNow()+'× slow motion · real: 1 turn in '+(2*Math.PI*R/spd).toFixed(2)+' s',b[0]+12,b[1]+33,12,col.muted,'left',false,col.panel);
+    var rt=proj&&proj.owner===shooter&&proj.slow0?playRate(proj):0;
+    text(rt?(rt<0.97?Math.round(1/rt)+'× slow motion, speeding up to real time':'Flight in real time')
+           :slowNow()+'× slow motion · real: 1 turn in '+(2*Math.PI*R/spd).toFixed(2)+' s',b[0]+12,b[1]+33,12,col.muted,'left',false,col.panel);
     // post and a hint of the tank below
     ctx.strokeStyle=col.ink;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,b[1]+b[3]-6);ctx.stroke();
     // horizontal reference line, path circle
@@ -1603,6 +1664,22 @@ body:not(.mode-board) .board{display:none}
       }
       ctx.globalAlpha=1;
       slingCow(sx,sy,14,t.phi,t.dir);
+    }
+    // in the air: where the cow let go (a red ring) and its path so far, at the cam's scale, so students see it leave
+    // along the tangent. A path and a point only, no vectors and no motion map (Richard's call). Only while it flies.
+    if(proj&&proj.pv&&proj.owner===shooter){
+      var k=r/R,C=function(x,y){return [cx+(x-proj.pv.x)*k,cy-(y-proj.pv.y)*k];};
+      ctx.save();rrect(b[0]+1,b[1]+1,b[2]-2,b[3]-2,10);ctx.clip();
+      ctx.setLineDash([3,5]);ctx.lineCap='round';ctx.strokeStyle=proj.owner===0?col.accent:col.cpu;ctx.lineWidth=2.5;ctx.globalAlpha=0.85;ctx.beginPath();
+      proj.trail.concat([[proj.x,proj.y]]).forEach(function(q,i){var c=C(q[0],q[1]);if(i)ctx.lineTo(c[0],c[1]);else ctx.moveTo(c[0],c[1]);});
+      ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      var cp=C(proj.x,proj.y);cow(cp[0],cp[1],14,proj.rot||0,proj.vx<0);
+      var rx=cx+r*Math.cos(proj.phi0),ry=cy-r*Math.sin(proj.phi0);
+      ctx.strokeStyle=col.acc;ctx.lineWidth=3;ctx.beginPath();ctx.arc(rx,ry,11,0,7);ctx.stroke();
+      ctx.restore();
+      var lx=cx+(r+30)*Math.cos(proj.phi0),ly=Math.max(b[1]+56,Math.min(b[1]+b[3]-12,cy-(r+30)*Math.sin(proj.phi0)));
+      lx=Math.max(b[0]+44,Math.min(b[0]+b[2]-44,lx));
+      text('released here',lx,ly,12,col.acc,'center',true,col.panel);
     }
     // release point (Aim): a red circle with an R, drawn on top of the stone
     if(playerAim){
@@ -1651,7 +1728,7 @@ body:not(.mode-board) .board{display:none}
     $('fuelOut').textContent='fuel: '+fuel.toFixed(1)+' m';
     $('vOut').textContent=vSet.toFixed(1)+' m/s';
     $('perOut').textContent='1 turn: '+(2*Math.PI*R/vSet).toFixed(2)+' s';
-    $('lastOut').textContent=last;
+    $('lastOut').textContent=last;$('lastUsed').textContent=lastUsed;
     $('fire').textContent=over?'Play again':shotMode==='aim'?'Fire':'Release!';
     $('fire').disabled=!over&&!mine;
     $('scoreOut').textContent=stats?stats.score:0;
@@ -1681,6 +1758,7 @@ body:not(.mode-board) .board{display:none}
   /* ---------- modes: start screen, Play, Practice (?mode=play|practice) ---------- */
   function setUrl(q){   // keeps ?lb=mock while testing
     if(SSLB.mock) q=(q?q+'&':'?')+'lb=mock';
+    if(TEST) q=(q?q+'&':'?')+'test';
     try{history.replaceState(null,'',location.pathname+q);}catch(e){}
   }   // not allowed from file:/data: previews
   function showMenu(){
@@ -1695,7 +1773,7 @@ body:not(.mode-board) .board{display:none}
     document.body.classList.toggle('mode-board',m==='board');
     stopBoard();showWho();
     if(m==='board'){say('Leaderboard');openBoard();return;}
-    if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest) signIn(function(){newMatch();}); else newMatch();}
+    if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest&&!TEST) signIn(function(){newMatch();}); else newMatch();}
     else{say('Practice: questions only. Nothing is recorded.');pShow();if(!noAuto) practiceNext();}
   }
   var pType='any',pStats=newStats();
@@ -1726,7 +1804,7 @@ body:not(.mode-board) .board{display:none}
   function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function showWho(){
     var p=SSLB.on()&&SSLB.player();
-    $('who').hidden=!(p||guest)||mode!=='play';
+    $('who').hidden=!(p||guest)||mode!=='play'||TEST;
     $('who').innerHTML=p?'Playing as <b>'+esc(p.name)+'</b> · '+esc(p.cls)+'<button id="notMe">Not you?</button>'
       :'Playing without saving<button id="notMe">Sign in</button>';
     var b=$('notMe');if(b) b.onclick=function(){SSLB.setPlayer(null);guest=false;showWho();signIn(function(){newMatch();});};
@@ -1778,7 +1856,8 @@ body:not(.mode-board) .board{display:none}
   }
   // after a match: save the score and show the class's top 5
   function lbAfterMatch(){
-    var box=$('lbBox');if(!box||!SSLB.on()) return;
+    var box=$('lbBox');if(TEST&&box){box.innerHTML='<div class="hint">Test mode: nothing is saved.</div>';return;}
+    if(!box||!SSLB.on()) return;
     if(!SSLB.player()){box.innerHTML='<div class="hint">Not saved: you played without signing in.</div>';return;}
     box.innerHTML='<div class="hint">Saving your score…</div>';
     SSLB.submit(stats).then(function(r){
@@ -1820,6 +1899,13 @@ body:not(.mode-board) .board{display:none}
     cpuX:function(){return tanks[1].x;},
     preview:function(){$('qwrap').hidden=true;shooter=0;shotMode='aim';phase='aim';preview=true;sync();},
     drop:function(x){$('qwrap').hidden=true;proj={x:x,y:th(x)+6,vx:0,vy:0,t:1,owner:0,trail:[[x,th(x)+6]]};shooter=0;phase='flight';}};
+  if(TEST){
+    $('testbar').hidden=false;
+    $('testFire').addEventListener('change',function(e){testFire=e.target.value;
+      if(mode==='play'&&shooter===0&&phase==='aim'){shotMode=testFire==='preview'?'aim':testFire;preview=testFire==='preview';
+        say('Test mode, turn '+turnNo+' of '+TURNS+': '+(shotMode==='aim'?'drag the red R, set the speed, then Fire.':'set the speed, then Release at the right moment.'));sync();}});   // takes effect now if you haven't fired
+    $('testDoll').addEventListener('click',function(){if(mode==='play'&&!over){doll=null;maybeDoll(true);}});
+  }
   if(SSLB.on()){$('boardCard').hidden=false;document.documentElement.style.setProperty('--ncards',3);SSLB.flush();}
 
   [['dL',-1],['dR',1]].forEach(function(b){
