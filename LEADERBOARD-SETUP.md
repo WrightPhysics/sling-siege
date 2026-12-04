@@ -64,6 +64,16 @@ Then commit and push. Students see a sign-in step the first time they play: they
 
 One row per finished match, with the time, class, student, score, whether they won, the parts of the score (model choices, first-try and second-try answers, hits), the question IDs, and results by question type. The question IDs let you open any question a student saw (Practice → Go to a question ID).
 
+### The final-review version (wrightphysics.org/sling-siege/final/)
+
+It uses the same script, Classes and Roster, but its own actions and tabs, so it never touches the live game's Scores:
+- **Scores Final:** one row per finished match, like Scores, plus the computer's level (rookie or regular).
+- **Attempts:** one row per answer, from matches and from Practice: the time, class, student, question ID, skill (question type plus model, for example `vad.C` = Pick the VAD for a CnFPM situation; the models are V = CVPM, A = UAPM, P = PMPM, B = BFPM, U = UbFPM, C = CnFPM), whether the model choice was right, tries (1 = first try, 2 = second try, 0 = wrong twice), the first wrong pick's misconception (for example `centripetal`, `motionforce`, `missing`, `reversed`, `balanced`, `subscripts`, `alongv` = ΣF or a drawn along v, `zero`, `unbalanced`, `onby`, `x0v0` = the starting position put in the starting velocity's place, `concavity`, `xtshape`), and whether it came from a match or Practice.
+
+A final-review score can be up to 148: the bonus question at the end of a match can double it.
+
+The script creates both tabs the first time it saves to them. It needs the redeploy described above (Manage deployments → pencil → New version) before the final-review version can save; until then that version says it can't save and the live game is unaffected.
+
 ## Limits worth knowing
 
 - Students pick their own name from the class list, so a student could pick a classmate's name. The class code keeps outsiders out, but it doesn't stop that.

@@ -18,6 +18,10 @@
  *   roster   cls, code               -> [{id, name}] for that class
  *   submit   cls, code, sid, score, ... -> saves a match; returns the class board, your best and rank
  *   board    cls, code               -> best score per student (top 25); cls "All classes" + teacher code = everyone
+ * The final-review version (final/) has its own actions and tabs, so it never touches the live game's Scores:
+ *   submitf  like submit, plus lvl and att (its answers) -> "Scores Final" and "Attempts"; returns the final board
+ *   logf     cls, code, sid, att      -> Practice answers -> "Attempts"
+ *   boardf   cls, code               -> skills mastered and best score per student, plus the class goal
  * Nothing about students is returned without the right class code.
  */
 
@@ -35,6 +39,9 @@ function doGet(e) {
     else if (p.action === 'roster') out = roster_(p);
     else if (p.action === 'submit') out = submit_(p);
     else if (p.action === 'board') out = board_(p);
+    else if (p.action === 'submitf') out = submitF_(p);
+    else if (p.action === 'logf') out = logF_(p);
+    else if (p.action === 'boardf') out = boardF_(p);
     else out = { ok: false, error: 'Unknown action.' };
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
@@ -142,4 +149,103 @@ function bestPerStudent_(cls) {
 // what the page gets: no student IDs except a "you" flag
 function strip_(list, myId) {
   return list.map(function (r) { return { rank: r.rank, name: r.name, cls: r.cls, score: r.score, games: r.games, you: r.id === myId }; });
+}
+
+/* ---------- final-review version ---------- */
+var ATT_RE = /^[A-Z]+-[A-Z]+-\d{1,9}~[a-z]+\.[VAPBUC]~[01]~[012]~[a-z]{0,12}$/;   // FBD-LIFT-48213~fbd.U~1~2~missing
+                               // models: V CVPM, A UAPM, P PMPM, B BFPM, U UbFPM, C CnFPM
+var SKILL_COUNT = 28;          // the game's skills: 27 question skills (type + model, six models) + choosing the model
+var MASTER_DAYS = 2;           // a skill is mastered: right on the first try on this many days, latest try not wrong twice
+var GOAL_PER_STUDENT = 12;     // class goal: this many skills mastered per student on the roster
+var FINAL_HEADERS = SCORE_HEADERS.concat(['Level']);
+var ATT_HEADERS = ['Time', 'Class', 'Student ID', 'Name', 'Question ID', 'Skill', 'Model right', 'Tries', 'First wrong pick', 'From'];
+
+function student_(p) {
+  var cls = checkCode_(p.cls, p.code);
+  if (!cls || cls === ALL) return { error: 'That class code is not right.' };
+  var st = students_(cls).filter(function (s) { return s.id === p.sid; })[0];
+  if (!st) return { error: 'That name is not on the class roster.' };
+  return { cls: cls, st: st };
+}
+function tab_(name, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(headers); sh.setFrozenRows(1); }
+  return sh;
+}
+// only answers in the exact shape the game sends; at most 6 at a time
+function atts_(v) {
+  return String(v == null ? '' : v).split(',').slice(0, 6).filter(function (a) { return a.length <= 60 && ATT_RE.test(a); });
+}
+function writeAtts_(who, list, from) {
+  if (!list.length) return;
+  var now = new Date(), sh = tab_('Attempts', ATT_HEADERS);
+  var rows = list.map(function (a) {
+    var f = a.split('~');
+    return [now, who.cls, who.st.id, who.st.name, f[0], f[1], f[2] === '1' ? 'yes' : 'no', Number(f[3]), f[4] || '', from];
+  });
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, ATT_HEADERS.length).setValues(rows);
+}
+function logF_(p) {
+  var who = student_(p);
+  if (who.error) return { ok: false, error: who.error };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try { writeAtts_(who, atts_(p.att), 'practice'); } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+var MAX_SCORE_F = 2 * MAX_SCORE;   // final review: the end-of-match bonus question can double the score
+function submitF_(p) {
+  var who = student_(p);
+  if (who.error) return { ok: false, error: who.error };
+  var score = int_(p.score, 0, MAX_SCORE_F);
+  if (score === null) return { ok: false, error: 'That score is not possible.' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    tab_('Scores Final', FINAL_HEADERS).appendRow([new Date(), who.cls, who.st.id, who.st.name, score, p.won === '1' ? 'yes' : 'no',
+      int_(p.model, 0, 6), int_(p.first, 0, 6), int_(p.second, 0, 6), int_(p.hits, 0, 3), int_(p.n, 0, 6),
+      only_(p.ids, IDS_RE), only_(p.types, TYPES_RE), int_(p.doll, 0, 2), p.lvl === 'regular' ? 'regular' : 'rookie']);
+    writeAtts_(who, atts_(p.att), 'match');
+  } finally {
+    lock.releaseLock();
+  }
+  var b = finalBoard_(who.cls), me = b.list.filter(function (r) { return r.id === who.st.id; })[0];
+  return { ok: true, cls: who.cls, name: who.st.name, best: me ? me.score : score, mastered: me ? me.mastered : 0,
+           rank: me ? me.rank : null, of: b.list.length, board: stripF_(b.list.slice(0, TOP), who.st.id),
+           total: b.total, goal: b.goal, skills: SKILL_COUNT };
+}
+function boardF_(p) {
+  var cls = checkCode_(p.cls, p.code);
+  if (!cls) return { ok: false, error: 'That class code is not right.' };
+  var b = finalBoard_(cls);
+  return { ok: true, cls: cls, all: cls === ALL, board: stripF_(b.list.slice(0, TOP), null), total: b.total, goal: b.goal, skills: SKILL_COUNT };
+}
+// per student: skills mastered (from Attempts) and best score (from Scores Final), ranked by mastered, then score
+function finalBoard_(cls) {
+  var tz = Session.getScriptTimeZone(), by = {};
+  function rec(r) { var id = String(r[2]); return by[id] || (by[id] = { id: id, name: String(r[3]), cls: String(r[1]), score: 0, sk: {} }); }
+  rows_('Attempts').forEach(function (r) {
+    if (cls !== ALL && norm_(r[1]) !== norm_(cls)) return;
+    var b = rec(r), day = r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : '', tries = Number(r[7]);
+    [[String(r[5]), tries === 1, tries], ['model', r[6] === 'yes', r[6] === 'yes' ? 1 : 0]].forEach(function (x) {
+      var o = b.sk[x[0]] || (b.sk[x[0]] = { days: {}, last: null });
+      if (x[1]) o.days[day] = 1;
+      o.last = x[2];
+    });
+  });
+  rows_('Scores Final').forEach(function (r) {
+    if (cls !== ALL && norm_(r[1]) !== norm_(cls)) return;
+    var b = rec(r); b.score = Math.max(b.score, Number(r[4]) || 0);
+  });
+  var list = Object.keys(by).map(function (k) {
+    var b = by[k];
+    b.mastered = Object.keys(b.sk).filter(function (s) { var o = b.sk[s]; return Object.keys(o.days).length >= MASTER_DAYS && o.last !== 0; }).length;
+    return b;
+  }).sort(function (a, b) { return b.mastered - a.mastered || b.score - a.score; });
+  list.forEach(function (r, i) { r.rank = i > 0 && r.mastered === list[i - 1].mastered && r.score === list[i - 1].score ? list[i - 1].rank : i + 1; });
+  var n = cls === ALL ? rows_('Roster').filter(function (r) { return String(r[1]).trim() || String(r[2]).trim(); }).length : students_(cls).length;
+  return { list: list, total: list.reduce(function (s, r) { return s + r.mastered; }, 0), goal: n * GOAL_PER_STUDENT };
+}
+function stripF_(list, myId) {
+  return list.map(function (r) { return { rank: r.rank, name: r.name, cls: r.cls, mastered: r.mastered, score: r.score, you: r.id === myId }; });
 }
