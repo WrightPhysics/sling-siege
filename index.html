@@ -1125,7 +1125,7 @@ body:not(.mode-board) .board{display:none}
   var CAM={x:139,y:152,r:80,box:[14,14,250,268]};   // sling cam inset (canvas px)
   var DEG=Math.PI/180;
 
-  var KEEP_TRAILS=3,lastUsed='',MM_DT=0.25,EASE=0.9,lastMM=null;   // MM_DT: motion-map time step on the field (s); EASE: launch ease (s)   // how many of your trails stay on the field
+  var KEEP_TRAILS=3,lastUsed='',MM_DT=0.5,EASE=0.6,ramp=null,armAt=0,lastMM=null;   // MM_DT: motion-map time step on the field (s); EASE: quick spin-up to real time before the release (s); armAt: the angle the cow will be let go at   // how many of your trails stay on the field
   var tanks,turnNo,phase,shooter,proj,boom,cpu,shotMode='aim',vSet=18,marker=-45*DEG,last='–',over=null,trails=[[],[]];
   var mode=null,matchId=0,bag=[],stats;
   /* Gameplay test mode (?test, for teachers): Play with no questions. A bar under the header picks how you fire
@@ -1177,7 +1177,14 @@ body:not(.mode-board) .board{display:none}
   }
   function px(x){return x*S;}
   function py(y){return GY-y*S;}
-  function playRate(p){var s0=p.slow0||1;return p.wall>=EASE?1:Math.exp(-Math.log(s0)*(1-p.wall/EASE));}
+  // The sling spins in slow motion, but every flight plays in real time at one steady rate, so the cow never seems to
+  // speed up after it is let go. Every release first speeds the spin up to real time (ramp: exponentially over EASE s),
+  // then turns at least one full turn at real speed, and lets go on the next pass of the release point after that, so
+  // the last turn before the release is always at full speed: the red R in Aim, the computer's angle, or in Timing /
+  // Fast timing the point where the cow was when you pressed Release (so your timing still decides the shot).
+  function startRamp(t,target){ramp={w:0,full:0,target:target};}
+  function rampRate(){var s0=slowNow();return ramp.w>=EASE?1:Math.exp(-Math.log(s0)*(1-ramp.w/EASE));}
+  function curSlow(){return ramp?1/rampRate():slowNow();}
   function slowNow(){return shooter===0&&shotMode==='fast'?FAST_SLOW:SLOW;}
   function norm(a){a=a%(2*Math.PI);if(a>Math.PI)a-=2*Math.PI;if(a<=-Math.PI)a+=2*Math.PI;return a;}
 
@@ -1198,6 +1205,7 @@ body:not(.mode-board) .board{display:none}
     return pads;
   }
   function newMatch(){
+    ramp=null;
     var pads=makeTerrain();
     tanks=[
       {name:'You',x:pads[0].x,y:pads[0].y,dir:1,hp:MAXHP,phi:-90*DEG,shots:0},
@@ -1250,7 +1258,7 @@ body:not(.mode-board) .board{display:none}
   // a player turn starts with a question; its result decides how this shot is fired
   function startPlayer(){
     if(mode!=='play'||!$('signwrap').hidden){shooter=0;phase='idle';sync();return;}   // the match starts once you're in Play
-    turnNo++;shooter=0;phase='question';tanks[0].phi=-90*DEG;tanks[0].fuel=FUEL;driveDir=0;
+    turnNo++;shooter=0;phase='question';ramp=null;tanks[0].phi=-90*DEG;tanks[0].fuel=FUEL;driveDir=0;
     var newDoll=maybeDoll();
     say('Turn '+turnNo+' of '+TURNS+': answer the question to earn your shot.'+(newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+' bonus points!':''));
     sync();
@@ -1282,15 +1290,15 @@ body:not(.mode-board) .board{display:none}
     if(over){newMatch();return;}
     if(mode!=='play') return;
     if(shooter!==0||phase!=='aim') return;
-    if(shotMode==='aim'){phase='armed';say('Releasing when the cow reaches your release point…');}
-    else release(tanks[0],vSet);
+    phase='armed';armAt=shotMode==='aim'?marker:tanks[0].phi;startRamp(tanks[0],armAt);
+    say(shotMode==='aim'?'Speeding up to real time, then letting go at your release point…':'Got it! Speeding up to real time, then letting go where you pressed Release…');
     sync();
   }
   function release(t,v){
     preview=false;
     var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
-    proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]],v:v,ang:Math.atan2(u.y,u.x*t.dir)/DEG,pv:pivot(t),phi0:t.phi,x0:p.x,y0:p.y,ux:u.x,uy:u.y,slow0:slowNow(),wall:0};
-    t.shots++;phase='flight';
+    proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]],v:v,ang:Math.atan2(u.y,u.x*t.dir)/DEG,pv:pivot(t),phi0:t.phi,x0:p.x,y0:p.y,ux:u.x,uy:u.y};
+    ramp=null;t.shots++;phase='flight';
     say(owner===0?'Released! Now it is a projectile.':'The computer let its cow fly!');
     sync();
   }
@@ -1408,7 +1416,7 @@ body:not(.mode-board) .board{display:none}
      It searches launch directions and speeds for the shot that lands nearest your tank (with the real terrain),
      then adds aiming error that shrinks each turn (shot k: speed error ~8% x 0.6^k, direction ~4° x 0.6^k). */
   function startCpu(){
-    shooter=1;phase='cpu';
+    shooter=1;phase='cpu';ramp=null;
     var t=tanks[1],me=tanks[0],best=null;
     var target={x:me.x,y:me.y+0.9};
     for(var a=95;a<=165;a+=2){
@@ -1440,15 +1448,16 @@ body:not(.mode-board) .board{display:none}
     if(doll&&doll.fly){var f=doll.fly;f.t+=dt;f.vy-=G*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.spin*dt;if(f.t>3) doll=null;}
     if(phase==='aim'||phase==='armed'||phase==='cpu'){
       var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
-      var phi1=phi0+t.dir*v/R*dt/slowNow();
-      if(phase==='armed'&&passed(t.dir,phi0,phi1,marker)){t.phi=marker;release(t,v);return;}
-      if(phase==='cpu'){cpu.wait-=dt;if(cpu.wait<=0&&passed(t.dir,phi0,phi1,cpu.phi)){t.phi=cpu.phi;release(t,v);return;}}
+      if(phase==='cpu'){cpu.wait-=dt;if(cpu.wait<=0&&!ramp) startRamp(t,cpu.phi);}
+      var dphi=v/R*dt/curSlow(),phi1=phi0+t.dir*dphi;
+      if(ramp){
+        var fullBefore=ramp.full;
+        if(ramp.w>=EASE) ramp.full+=dphi;   // angle turned at full speed
+        ramp.w+=dt;
+        if(fullBefore>=2*Math.PI&&passed(t.dir,phi0,phi1,ramp.target)){t.phi=ramp.target;release(t,v);return;}
+      }
       t.phi=norm(phi1);
     } else if(phase==='flight'){
-      // the sling spins in slow motion, so the flight starts at that same slow motion and eases to real time over
-      // EASE s (exponentially), so the cow doesn't seem to jump to a new speed as it lets go; only playback changes
-      proj.wall=(proj.wall||0)+dt;
-      var rate=playRate(proj);dt*=rate;
       var n=Math.ceil(dt/0.002),h=dt/n;
       for(var i=0;i<n;i++){var r=step(proj,h);if(r){proj.trail.push([r.x,r.y]);explode(r);return;}}
       proj.trail.push([proj.x,proj.y]);
@@ -1515,7 +1524,9 @@ body:not(.mode-board) .board{display:none}
     // motion map: faint cows every MM_DT s along the shot in the air, or else along the last shot
     var mm=proj&&proj.ux!==undefined?{x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:proj.owner}:lastMM;
     if(mm){ctx.setLineDash([]);ctx.globalAlpha=proj?0.32:0.22;
-      for(var j=1;j*MM_DT<mm.tEnd-1e-9;j++){var tt=j*MM_DT,X=mm.x0+mm.ux*tt,Y=mm.y0+mm.uy*tt-0.5*G*tt*tt;
+      // the time grid is shifted so one cow sits exactly at the peak (t = uy/g): still equal time steps, just a different start
+      var tp=mm.uy/G,t1=tp>0?tp%MM_DT:MM_DT;if(t1<0.05) t1+=MM_DT;   // no cow right at the release point
+      for(var tt=t1;tt<mm.tEnd-1e-9;tt+=MM_DT){var X=mm.x0+mm.ux*tt,Y=mm.y0+mm.uy*tt-0.5*G*tt*tt;
         if(X<0||X>WW) continue;cow(px(X),py(Y),6.5,5*tt*(mm.ux<0?-1:1),mm.ux<0);}
       ctx.globalAlpha=1;}
     ctx.setLineDash([]);
@@ -1632,8 +1643,9 @@ body:not(.mode-board) .board{display:none}
     ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.stroke();
     text('Sling cam: '+(shooter===0?'your sling':'the computer'),b[0]+12,b[1]+16,13,col.ink,'left',true,col.panel);
     var spd=shooter===0?vSet:cpu?cpu.v:vSet;
-    var rt=proj&&proj.owner===shooter&&proj.slow0?playRate(proj):0;
-    text(rt?(rt<0.97?Math.round(1/rt)+'× slow motion, speeding up to real time':'Flight in real time')
+
+    text(proj&&proj.owner===shooter?'Flight in real time'
+           :ramp?(ramp.w<EASE?'Speeding up to real time…':'Real time · 1 turn in '+(2*Math.PI*R/spd).toFixed(2)+' s')
            :slowNow()+'× slow motion · real: 1 turn in '+(2*Math.PI*R/spd).toFixed(2)+' s',b[0]+12,b[1]+33,12,col.muted,'left',false,col.panel);
     // post and a hint of the tank below
     ctx.strokeStyle=col.ink;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,b[1]+b[3]-6);ctx.stroke();
@@ -1656,7 +1668,7 @@ body:not(.mode-board) .board{display:none}
     ctx.fillStyle=col.ink;ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill();
     if(holding){
       // motion streak: the arc the stone swept in the last 0.25 s on screen, so a faster spin shows a longer streak
-      var sweep=Math.min(2.6,spd/R/slowNow()*0.25),n=14;
+      var sweep=Math.min(2.6,spd/R/curSlow()*0.25),n=14;
       for(var k=n;k>=1;k--){
         var ph=t.phi-t.dir*sweep*k/n;
         ctx.globalAlpha=0.35*(1-k/n);ctx.fillStyle=col.stone;
@@ -1682,6 +1694,11 @@ body:not(.mode-board) .board{display:none}
       text('released here',lx,ly,12,col.acc,'center',true,col.panel);
     }
     // release point (Aim): a red circle with an R, drawn on top of the stone
+    // Timing: after you press Release, a red ring where the cow will be let go (where it was when you pressed)
+    if(shooter===0&&phase==='armed'&&shotMode!=='aim'){
+      var ax=cx+r*Math.cos(armAt),ay=cy-r*Math.sin(armAt);
+      ctx.strokeStyle=col.acc;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(ax,ay,9,0,7);ctx.stroke();
+    }
     if(playerAim){
       var mx=cx+r*Math.cos(marker),my=cy-r*Math.sin(marker);
       ctx.fillStyle=col.acc;ctx.strokeStyle=col.panel;ctx.lineWidth=2.5;
