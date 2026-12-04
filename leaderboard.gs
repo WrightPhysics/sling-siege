@@ -1,4 +1,9 @@
 /**
+ * @OnlyCurrentDoc
+ * (limits the script to the Sheet it is bound to: it cannot open any other file in your Drive)
+ */
+
+/**
  * Sling Siege leaderboard: a Google Apps Script web app bound to a Google Sheet.
  * Setup: see LEADERBOARD-SETUP.md. This file holds no names and no codes; those live only in the Sheet.
  *
@@ -79,6 +84,12 @@ function roster_(p) {
 
 function int_(v, lo, hi) { var n = parseInt(v, 10); return isFinite(n) && n >= lo && n <= hi ? n : null; }
 
+// Text from the browser is written to the Sheet only if it has the exact shape the game sends; anything else is
+// dropped. A value can then never start with "=", so nobody can slip a formula into the Scores tab.
+var IDS_RE = /^[A-Z]+-[A-Z]+-\d{1,9}(,[A-Z]+-[A-Z]+-\d{1,9}){0,11}$/;        // VAD-SLBOT-39903,DIR-PIG-87273
+var TYPES_RE = /^[a-z]+:\d{1,2}\/\d{1,2}\/\d{1,2}(,[a-z]+:\d{1,2}\/\d{1,2}\/\d{1,2}){0,9}$/;   // dir:1/0/1,fbd:0/0/0
+function only_(v, re) { var s = String(v == null ? '' : v).trim(); return s.length <= 200 && re.test(s) ? s : ''; }
+
 function submit_(p) {
   var cls = checkCode_(p.cls, p.code);
   if (!cls || cls === ALL) return { ok: false, error: 'That class code is not right.' };
@@ -95,7 +106,7 @@ function submit_(p) {
     else if (sh.getLastColumn() < SCORE_HEADERS.length) sh.getRange(1, 1, 1, SCORE_HEADERS.length).setValues([SCORE_HEADERS]);   // a column added later
     sh.appendRow([new Date(), cls, st.id, st.name, score, p.won === '1' ? 'yes' : 'no',
       int_(p.model, 0, 6), int_(p.first, 0, 6), int_(p.second, 0, 6), int_(p.hits, 0, 3), int_(p.n, 0, 6),
-      String(p.ids || '').slice(0, 200), String(p.types || '').slice(0, 200), int_(p.doll, 0, 2)]);
+      only_(p.ids, IDS_RE), only_(p.types, TYPES_RE), int_(p.doll, 0, 2)]);
   } finally {
     lock.releaseLock();
   }
