@@ -144,6 +144,10 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .sketch .path-head{fill:var(--muted)}
 .sketch .rope{stroke:var(--ink);stroke-width:2}
 .sketch .pivot,.sketch .wheel{fill:var(--ink)}
+.sketch .drum{fill:var(--line);stroke:var(--ink);stroke-width:2}
+.sketch .coil{stroke:var(--ink);stroke-width:1;opacity:.55;fill:none}
+.sketch .stand{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+.sketch .crank{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
 .sketch .obj{fill:var(--line);stroke:var(--ink);stroke-width:1.5}
 .sketch .win{fill:var(--panel)}
 .sketch .pig{fill:#f6b8c4;stroke:var(--ink);stroke-width:1.5}
@@ -428,6 +432,7 @@ body:not(.mode-board) .board{display:none}
   function fbdSVG(forces,o){
     o=o||{};var W=o.w||230,H=o.h||200,cx=W/2,cy=H/2,big=0,out='';
     forces.forEach(function(f){big=Math.max(big,f.mag);});
+    if(o.big) big=o.big; // one scale shared by every choice, so a changed length shows
     var Lmax=Math.min(W,H)/2-30;
     if(o.surface!==undefined&&o.surface!==null){
       var a=o.surface*D2,sx=Math.cos(a)*(W/2-8),sy=-Math.sin(a)*(W/2-8);
@@ -776,14 +781,31 @@ body:not(.mode-board) .board{display:none}
       (th?'<line class="ref" x1="'+(cx+s*37)+'" y1="'+cy+'" x2="'+(cx+s*90)+'" y2="'+cy+'"/>'+words(th+'°',cx+s*80,cy-6,'middle',13):'')+
       words(moveWords,160,40)+words(caption||'floor, seen from the side',160,190,'middle',12));
   }
+  // ramp seen from the side; ropeUp = a winch on a flat top at the head of the ramp (drum on a stand, crank, rope
+  // wound on the drum) pulls a wheeled cart with a rope parallel to the ramp
   function rampSk2(th,moveWords,caption,ropeUp){
-    var x0=20,y0=170,x1=300,h=Math.min(140,(x1-x0)*Math.tan(th*D2)),ang=Math.atan2(h,x1-x0),mx=x0+(x1-x0)*0.5,my=y0-h*0.5,c=Math.cos(ang),s=Math.sin(ang);
-    return sk('<path class="ground" d="M'+x0+','+y0+' L'+x1+','+y0+' L'+x1+','+r1(y0-h)+' Z"/>'+
-      '<g transform="translate('+r1(mx)+','+r1(my)+') rotate('+r1(-ang/D2)+')"><rect class="obj" x="-24" y="-30" width="48" height="30" rx="3"/></g>'+
-      (ropeUp?'<line class="rope" x1="'+r1(mx+24*c-15*s)+'" y1="'+r1(my-24*s-15*c)+'" x2="'+r1(mx+118*c-15*s)+'" y2="'+r1(my-118*s-15*c)+'"/>'+
-        '<circle class="pivot" cx="'+r1(mx+126*c-15*s)+'" cy="'+r1(my-126*s-15*c)+'" r="8"/>'+words('winch',mx+126*c-15*s,my-126*s-15*c-14,'middle',11):'')+
-      '<path class="ang" d="M'+(x0+40)+','+y0+' A40,40 0 0,0 '+r1(x0+40*c)+','+r1(y0-40*s)+'"/>'+words(th+'°',x0+56,y0-8,'start',13)+
-      words(moveWords,120,36)+words(caption,160,196,'middle',12));
+    var x0=20,y0=170,x1=ropeUp?Math.round(x0+Math.min(228,90/Math.tan(th*D2))):300,h=Math.min(ropeUp?90:140,(x1-x0)*Math.tan(th*D2)),ang=Math.atan2(h,x1-x0),c=Math.cos(ang),s=Math.sin(ang),
+        f=ropeUp?0.42:0.5,mx=x0+(x1-x0)*f,my=y0-h*f,top=r1(y0-h),out='';
+    out+=ropeUp?'<path class="ground" d="M'+x0+','+y0+' L310,'+y0+' L310,'+top+' L'+x1+','+top+' Z"/>'
+               :'<path class="ground" d="M'+x0+','+y0+' L'+x1+','+y0+' L'+x1+','+top+' Z"/>';
+    out+='<g transform="translate('+r1(mx)+','+r1(my)+') rotate('+r1(-ang/D2)+')">'+
+      (ropeUp?'<rect class="obj" x="-24" y="-31" width="48" height="25" rx="3"/><circle class="wheel" cx="-13" cy="-4" r="4"/><circle class="wheel" cx="13" cy="-4" r="4"/>'
+             :'<rect class="obj" x="-24" y="-30" width="48" height="30" rx="3"/>')+'</g>';
+    if(ropeUp){
+      // along the ramp u = (c, -s), away from the surface n = (-s, -c) (SVG y points down)
+      var rx=mx+24*c-18*s,ry=my-24*s-18*c,dx=x1+26*c-18*s,dy=y0-h-26*s-18*c,R0=12;
+      out+='<line class="rope" x1="'+r1(rx)+'" y1="'+r1(ry)+'" x2="'+r1(dx)+'" y2="'+r1(dy)+'"/>'+
+        // A-frame stand from the flat top up to the drum's axle
+        '<path class="stand" d="M'+r1(dx-15)+','+top+' L'+r1(dx)+','+r1(dy)+' L'+r1(dx+15)+','+top+'"/>'+
+        '<circle class="drum" cx="'+r1(dx)+'" cy="'+r1(dy)+'" r="'+R0+'"/>'+
+        '<path class="coil" d="M'+r1(dx-R0)+','+r1(dy-4)+' H'+r1(dx+R0)+' M'+r1(dx-R0)+','+r1(dy)+' H'+r1(dx+R0)+' M'+r1(dx-R0)+','+r1(dy+4)+' H'+r1(dx+R0)+'"/>'+
+        '<circle class="pivot" cx="'+r1(dx)+'" cy="'+r1(dy)+'" r="2.5"/>'+
+        '<line class="crank" x1="'+r1(dx)+'" y1="'+r1(dy)+'" x2="'+r1(dx+16)+'" y2="'+r1(dy-14)+'"/><circle class="pivot" cx="'+r1(dx+16)+'" cy="'+r1(dy-14)+'" r="3.5"/>'+
+        words('winch',dx+R0+6,dy+8,'start',12);
+    }
+    out+='<path class="ang" d="M'+(x0+40)+','+y0+' A40,40 0 0,0 '+r1(x0+40*c)+','+r1(y0-40*s)+'"/>'+words(th+'°',x0+56,y0-8,'start',13)+
+      words(moveWords,ropeUp?24:120,ropeUp?24:36,ropeUp?'start':'middle',ropeUp?13:14)+words(caption,160,196,'middle',12);
+    return sk(out);
   }
   function signSk(th){
     var cx=160,top=30,t=th*D2,dx=95,dy=Math.min(120,dx*Math.tan(t)),sy=top+dy;
@@ -942,7 +964,10 @@ body:not(.mode-board) .board{display:none}
   function notG(f){return f.sub[0]!=='g';}
   // FBD distractors: common mistakes, each with the message shown when it is picked
   function fbdMistakes(sc){
-    var fs=sc.forces,sum=sumOf(fs),out=[],nonG=fs.filter(notG);
+    var fs=sc.forces,sum=sumOf(fs),out=[],nonG=fs.filter(notG),big0=0;
+    fs.forEach(function(f){big0=Math.max(big0,f.mag);});
+    // drawn length in fbdQ's 220×190 frame (at least 22 px), so a changed force is used only when it looks changed
+    var drawn=function(m,b){return Math.max(22,65*m/b);};
     if(sc.model==='C'){
       var c=unit(sum);
       out.push({forces:fs.concat([{sub:'c',d:c,mag:Math.hypot(sum[0],sum[1])||fs[0].mag*0.6,fake:true}]),
@@ -962,19 +987,25 @@ body:not(.mode-board) .board{display:none}
         tag:'reversed',why:'One force points the wrong way. A rope or string can only pull, a surface pushes away from itself, and friction opposes sliding.'});
     }
     if(sc.model==='B'){
-      if(nonG.length){
-        var ub=pick(nonG);
-        out.push({forces:fs.map(function(h){return h===ub?{sub:h.sub,d:h.d,mag:h.mag*1.5}:h;}),tag:'unbalanced',
+      // unbalanced: stretch or shrink one force, but only where the drawn length really changes (fbdSVG draws at
+      // least 22 px, so a small friction ×1.5 can look the same as before); fbdQ draws every choice at one scale
+      var ubs=[];
+      nonG.forEach(function(h){[1.6,0.5].forEach(function(k){var nm=h.mag*k,b=Math.max(big0,nm);
+        if(Math.abs(drawn(nm,b)-drawn(h.mag,b))>=12) ubs.push({f:h,mag:nm});});});
+      if(ubs.length){
+        var ub=pick(ubs);
+        out.push({forces:fs.map(function(h){return h===ub.f?{sub:h.sub,d:h.d,mag:ub.mag}:h;}),tag:'unbalanced',
           why:'These forces don’t add to zero. The velocity isn’t changing, so Σ<i>F</i> = 0: the lengths have to balance.'});
       }
-      var nn=fs.filter(function(f){return f.sub[0]==='N'&&Math.abs(f.d[0])>0.05;})[0];
+      var nn=fs.filter(function(f){return f.sub[0]==='N'&&Math.abs(f.d[0])>0.3;})[0]; // only where the tilt is easy to see (about 18° or more)
       if(nn) out.push({forces:fs.map(function(h){return h===nn?{sub:h.sub,d:[0,1],mag:h.mag}:h;}),tag:'normalup',
         why:'A surface pushes perpendicular to itself. On a ramp the normal force is tilted, not straight up.'});
     } else {
       // balanced lengths: change one non-gravity force so the forces would add to zero along it
       for(var i=0;i<nonG.length;i++){
         var f=nonG[i],u=unit(f.d),nm=f.mag-dot(sum,u);
-        if(nm>0.15*f.mag&&Math.abs(nm-f.mag)>0.12*f.mag&&Math.abs(dot(sum,u))>0.9*Math.hypot(sum[0],sum[1])){
+        if(nm>0.15*f.mag&&Math.abs(nm-f.mag)>0.12*f.mag&&Math.abs(dot(sum,u))>0.9*Math.hypot(sum[0],sum[1])&&
+           Math.abs(drawn(nm,Math.max(big0,nm))-drawn(f.mag,Math.max(big0,nm)))>=12){
           out.push({forces:fs.map(function(h){return h===f?{sub:h.sub,d:h.d,mag:nm}:h;}),
             tag:'balanced',why:'These forces are balanced (Σ<i>F</i> = 0), but the velocity is changing, so Σ<i>F</i> can’t be zero. Look at the lengths.'});
           break;
@@ -988,8 +1019,9 @@ body:not(.mode-board) .board{display:none}
     return out;
   }
   function fbdQ(sc){
-    var mk=shuffle(fbdMistakes(sc)).slice(0,3);
-    var o={w:220,h:190,surface:sc.surface};
+    var mk=shuffle(fbdMistakes(sc)).slice(0,3),big=0;
+    [sc.forces].concat(mk.map(function(m){return m.forces;})).forEach(function(fs){fs.forEach(function(f){big=Math.max(big,f.mag);});});
+    var o={w:220,h:190,surface:sc.surface,big:big};
     var choices=[{html:fbdSVG(sc.forces,o),ok:true}].concat(mk.map(function(m){return {html:fbdSVG(m.forces,o),ok:false,why:m.why,tag:m.tag};}));
     return {sc:sc,model:sc.model,title:'Pick the FBD',prompt:'Which is the correct free body diagram for the '+sc.obj+'?',
       left:leftFor(sc),kind:'choice',choices:shuffle(choices),
@@ -1008,14 +1040,17 @@ body:not(.mode-board) .board{display:none}
       var gone=pick(nonG);
       list.push({html:vadSVG(fs.filter(function(f){return f!==gone;}),o),ok:false,tag:'missing',why:'A force is missing. Every force on the FBD appears exactly once in the VAD.'});
     } else {
-      list.push({html:vadSVG(fs,{w:220,h:190,sum:[-sum[0],-sum[1]]}),ok:false,tag:'sumreversed',why:'Σ<i>F</i> goes from the tail of the first vector to the head of the last one, not the other way.'});
+      // a tiny ΣF reversed looks like the right answer, so only when ΣF is a fair share of the biggest force
+      var bigV=0;fs.forEach(function(f){bigV=Math.max(bigV,f.mag);});
+      if(Math.hypot(sum[0],sum[1])>=0.2*bigV) list.push({html:vadSVG(fs,{w:220,h:190,sum:[-sum[0],-sum[1]]}),ok:false,tag:'sumreversed',why:'Σ<i>F</i> goes from the tail of the first vector to the head of the last one, not the other way.'});
       if(fs.length>1) list.push({html:vadSVG(rev(pick(nonG)),o),ok:false,tag:'reversed',why:'In a VAD you can slide vectors, but never turn or reverse them. One force points the wrong way.'});
       // balanced version (ends where it started), if one force can be stretched to close it
       var closed=null;
       nonG.forEach(function(f){var u=unit(f.d),nm=f.mag-dot(sum,u);if(!closed&&nm>0&&Math.abs(dot(sum,u))>0.9*Math.hypot(sum[0],sum[1])) closed=fs.map(function(h){return h===f?{sub:h.sub,d:h.d,mag:nm}:h;});});
       if(closed) list.push({html:vadSVG(closed,{w:220,h:190,closed:true}),ok:false,tag:'balanced',why:'This VAD ends where it started (Σ<i>F</i> = 0), but the velocity is changing, so the forces can’t be balanced.'});
-      if(list.length<4){
-        var gone2=pick(nonG);
+      var left=shuffle(nonG);
+      while(list.length<4&&left.length){
+        var gone2=left.pop();
         list.push({html:vadSVG(fs.filter(function(f){return f!==gone2;}),o),ok:false,tag:'missing',why:'A force is missing. Every force on the FBD appears exactly once in the VAD.'});
       }
     }
