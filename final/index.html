@@ -89,6 +89,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 /* question card */
 .mp-clock{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:25;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px rgba(0,0,0,.15)}
 .mp-clock.low{border-color:var(--bad,#c0392b)}
+.mp-clock{white-space:nowrap;font-size:.95rem}
+.mp-clock:not([hidden])~.qwrap{padding-top:54px}   /* the clock sits above the question card, not on it */
 .qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(2px)}
 .qcard{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:min(1040px,100%);max-height:100%;overflow:auto;padding:16px 18px}
 .q-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:1.15rem}
