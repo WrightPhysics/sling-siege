@@ -87,6 +87,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .test{border:1.5px dashed var(--line);border-radius:10px;padding:10px}
 .test select{font:inherit;font-size:.85rem;padding:5px;border:1.5px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);flex:1;min-width:0}
 /* question card */
+.mp-clock{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:25;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:4px 14px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.mp-clock.low{border-color:var(--bad,#c0392b)}
 .qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(2px)}
 .qcard{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:min(1040px,100%);max-height:100%;overflow:auto;padding:16px 18px}
 .q-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:1.15rem}
@@ -124,6 +126,22 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .dial-c{fill:var(--ink)}
 .q-num{display:flex;align-items:center;gap:8px}
 .q-num input{font:inherit;font-size:1.1rem;width:140px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.rp-wrap{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:60;overflow:auto}
+.rp-card{background:var(--panel);color:var(--ink);border-radius:14px;padding:16px 18px;width:min(560px,100%);display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.rp-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rp-head b{font-size:1.1rem;margin-right:auto}
+.rp-head select{font:inherit;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+.rp-score{font-weight:700;color:var(--muted)}
+.rp-tag{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rp-prompt{margin:0;font-size:1.05rem;font-weight:700}.rp-prompt.big{font-size:1.35rem}
+.rp-card>svg{display:block;margin:0 auto;max-width:100%;height:auto;background:var(--floor);border-radius:8px}
+.rp-c{text-align:left;padding:10px 10px 10px 32px;min-height:44px}
+.rp-foot{display:flex;justify-content:space-between;align-items:center}
+/* multiplayer: quick review while someone else is up (docked, so the field stays in view) */
+.rd-dock{position:fixed;right:12px;bottom:12px;z-index:15;width:min(380px,calc(100% - 24px));max-height:min(72vh,560px);overflow:auto;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:8px}
+.rd-dock.min{width:auto;padding:6px 8px}
+@media (max-width:820px){.rd-dock{max-height:48vh}}
+.rd-dock svg{display:block;margin:0 auto;max-width:100%;height:auto;background:var(--floor);border-radius:8px}
+.rd-dock .q-choices{gap:6px}
 .sol{border-left:3px solid var(--good);padding:6px 10px;font-size:.95rem;background:var(--floor);display:flex;flex-direction:column;gap:4px}
 .sol-diag{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:4px}
 .sol-diag>div{display:flex;flex-direction:column;gap:2px}
@@ -282,6 +300,7 @@ body:not(.mode-board) .board{display:none}
 </div>
 
 <div class="qwrap" id="signwrap" hidden><div class="qcard sign" id="signcard" role="dialog" aria-modal="true" aria-label="Who is playing?"></div></div>
+<div class="rd-dock" id="rdDock" hidden aria-live="polite"></div>
 <div class="qwrap" id="endwrap" hidden><div class="qcard end" id="endcard" role="dialog" aria-modal="true" aria-label="Match over"></div></div>
 
 <div class="app">
@@ -337,7 +356,7 @@ body:not(.mode-board) .board{display:none}
 
     <div class="group drive">
       <div class="label">Drive</div>
-      <div class="row"><button class="btn ghost" id="dL" aria-label="Drive left">◀</button><button class="btn ghost" id="dR" aria-label="Drive right">▶</button></div>
+      <div class="row"><button class="btn ghost" id="dL" aria-label="Drive left">◀</button><button class="btn ghost" id="dR" aria-label="Drive right">▶</button><button class="btn ghost" id="flip" hidden aria-label="Face the other way" title="Face the other way">⇄</button></div>
       <div class="fuel"><div id="fuelBar"></div></div>
       <span class="hint" id="fuelOut">fuel: 10 m</span>
     </div>
@@ -353,12 +372,13 @@ body:not(.mode-board) .board{display:none}
 
     <div class="group">
       <button class="btn ghost" id="newMatch">New match</button>
-      <label class="hint lvl">Computer <select id="level" aria-label="How good the computer is"><option value="rookie">Rookie (win +5)</option><option value="regular">Regular (win +10)</option></select></label>
+      <label class="hint lvl" id="lvlWrap">Computer <select id="level" aria-label="How good the computer is"><option value="rookie">Rookie (win +5)</option><option value="regular">Regular (win +10)</option></select></label>
       <div class="hint">Space fires. Hold A / D to drive. In Aim, ← → move the release point (Shift: 5°).</div>
     </div>
   </section>
 </div>
 
+<div class="mp-clock" id="mpClock" hidden aria-live="off"></div>
 <div class="qwrap" id="qwrap" hidden><div class="qcard" id="qcard" role="dialog" aria-modal="true" aria-label="Question"></div></div>
 
 <script>
@@ -386,9 +406,12 @@ body:not(.mode-board) .board{display:none}
   function rnd(a,b,step){var n=Math.round((a+R()*(b-a))/step)*step;return +n.toFixed(4);}
   function pick(a){return a[Math.floor(R()*a.length)];}
   function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(R()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
-  function num(x){return (+x.toFixed(4)).toString();}                       // a given value as typed
-  function ans(x){var a=Math.abs(x);return a>=1000?x.toFixed(0):a>=1?x.toFixed(1):x.toFixed(2);}  // a result (to the tenth)
+  function mn(s){return String(s).replace(/^-/,'−');}   // a true minus sign
+  function num(x){return mn((+x.toFixed(4)).toString());}                       // a given value as typed
+  function ans(x){var a=Math.abs(x);return mn(a>=1000?x.toFixed(0):a>=1?x.toFixed(1):x.toFixed(2));}  // a result (to the tenth)
   function r1(n){return (Math.round(n*10)/10).toString();}
+  function pv(t){return +String(t).replace('−','-');}   // a shown value back to a number, to compute the next step from it
+  function mid(x){var a=Math.abs(x);return mn(a>=100?x.toFixed(0):a>=10?x.toFixed(1):x.toFixed(2));}  // an in-between value (one more digit, so the shown arithmetic gives the answer)
   function F(sub){return '<i>F</i><sub>'+sub+'</sub>';}
   var SF='Σ<i>F</i>',AV='<i>a</i>',VV='<i>v</i>';
   function unit(v){var L=Math.hypot(v[0],v[1])||1;return [v[0]/L,v[1]/L];}
@@ -438,14 +461,29 @@ body:not(.mode-board) .board{display:none}
       var a=o.surface*D2,sx=Math.cos(a)*(W/2-8),sy=-Math.sin(a)*(W/2-8);
       out+='<line class="ref" x1="'+r1(cx-sx)+'" y1="'+r1(cy-sy)+'" x2="'+r1(cx+sx)+'" y2="'+r1(cy+sy)+'"/>';
     }
+    var placed=[];
     forces.forEach(function(f,i){
       var u=unit(f.d),L=Math.max(22,Lmax*f.mag/big),ox=0,oy=0;
       // same-direction collinear forces: side by side with a small offset
       forces.forEach(function(h,j){if(j!==i&&dot(unit(h.d),u)>0.99){var s=j<i?1:-1;ox+=-u[1]*5*s;oy+=u[0]*5*s;}});
       var x1=cx+ox,y1=cy-oy,x2=x1+u[0]*L,y2=y1-u[1]*L;
       out+=wArrow(x1,y1,x2,y2,2.6,f.fake?'fv fake':'fv');
-      var lx=x2+u[0]*12+(ox?Math.sign(ox)*6:0),ly=y2-u[1]*12;
-      out+=fLabel(f.sub,lx,ly,u[0]+(ox?Math.sign(ox)*0.5:0),17);
+      var lx=x2+u[0]*12+(ox?Math.sign(ox)*6:0),ly=y2-u[1]*12,ax=u[0]+(ox?Math.sign(ox)*0.5:0);
+      // keep labels apart (two forces the same way, or a reversed one on top of another): try the tip, then farther
+      // out along the arrow, then to either side of it
+      var wl=12+f.sub.length*9,pn=[-u[1],-u[0]],tries=[[0,0],[0,18],[0,-18],[16,0],[0,26],[0,-26],[16,18],[16,-18],[-14,22],[-14,-22],[30,0]],best=null;
+      if(oy) pn=[0,-Math.sign(oy)];
+      // the spot with the least overlap (with other labels, then with the frame's edge); the first clear one wins
+      for(var t=0;t<tries.length;t++){
+        var x=lx+u[0]*tries[t][0]+pn[0]*tries[t][1],y=ly-u[1]*tries[t][0]+pn[1]*tries[t][1],an=anchorFor(ax);
+        var b={x0:an==='start'?x:an==='end'?x-wl:x-wl/2,y0:y-10,w:wl,h:22},cost=0;
+        placed.forEach(function(c){cost+=Math.max(0,Math.min(b.x0+b.w,c.x0+c.w)-Math.max(b.x0,c.x0))*Math.max(0,Math.min(b.y0+b.h,c.y0+c.h)-Math.max(b.y0,c.y0));});
+        cost+=10*(Math.max(0,1-b.x0)+Math.max(0,b.x0+b.w-W+1)+Math.max(0,1-b.y0)+Math.max(0,b.y0+b.h-H+1))+t*0.01;
+        if(!best||cost<best.c) best={c:cost,x:x,y:y,b:b};
+        if(cost<1) break;
+      }
+      lx=best.x;ly=best.y;placed.push(best.b);
+      out+=fLabel(f.sub,lx,ly,ax,17);
     });
     out+='<circle class="dotc" cx="'+cx+'" cy="'+cy+'" r="7"/>';
     return svg(W,H,out,'diag');
@@ -472,17 +510,31 @@ body:not(.mode-board) .board{display:none}
         cur=left.splice(best,1)[0];order.push(cur);
       }
     }
-    var pts=[[0,0]];order.forEach(function(f){var p=pts[pts.length-1];pts.push([p[0]+f.d[0]*f.mag,p[1]+f.d[1]*f.mag]);});
-    var end=pts[pts.length-1],sum=o.sum||[end[0],end[1]];
-    var xs=pts.map(function(p){return p[0];}),ys=pts.map(function(p){return p[1];});
-    xs.push(sum[0]);ys.push(sum[1]);
-    var minx=Math.min.apply(null,xs),maxx=Math.max.apply(null,xs),miny=Math.min.apply(null,ys),maxy=Math.max.apply(null,ys);
-    // a narrow VAD (one dimension under 60% of the other) is stretched to 60%, but only when every force
-    // is horizontal or vertical, so no angle is distorted (FBD-VAD rules: lengths in proportion unless too narrow)
-    var wx=maxx-minx,wy=maxy-miny,sx=1,sy=1;
-    var axis=forces.every(function(f){return Math.abs(f.d[0])<1e-9||Math.abs(f.d[1])<1e-9;});
-    if(axis&&wx>1e-9&&wy>1e-9){if(wx<0.6*wy) sx=0.6*wy/wx; else if(wy<0.6*wx) sy=0.6*wx/wy;}
-    var span=Math.max(wx*sx,wy*sy)||1,k=(Math.min(W,H)-80)/span;
+    // em = the length each force is drawn at (its size, unless that would be a speck: see below)
+    var em=order.map(function(f){return f.mag;}),big0=0;forces.forEach(function(f){big0=Math.max(big0,f.mag);});
+    var pts,end,sum,minx,maxx,miny,maxy,wx,wy,sx,sy,k,axis=forces.every(function(f){return Math.abs(f.d[0])<1e-9||Math.abs(f.d[1])<1e-9;});
+    function layout(){
+      pts=[[0,0]];order.forEach(function(f,i){var p=pts[pts.length-1];pts.push([p[0]+f.d[0]*em[i],p[1]+f.d[1]*em[i]]);});
+      end=pts[pts.length-1];sum=o.sum||[end[0],end[1]];
+      var xs=pts.map(function(p){return p[0];}),ys=pts.map(function(p){return p[1];});
+      xs.push(sum[0]);ys.push(sum[1]);
+      minx=Math.min.apply(null,xs);maxx=Math.max.apply(null,xs);miny=Math.min.apply(null,ys);maxy=Math.max.apply(null,ys);
+      // a narrow VAD (one dimension under 60% of the other) is stretched to 60%, but only when every force
+      // is horizontal or vertical, so no angle is distorted (FBD-VAD rules: lengths in proportion unless too narrow)
+      wx=maxx-minx;wy=maxy-miny;sx=1;sy=1;
+      if(axis&&wx>1e-9&&wy>1e-9){if(wx<0.6*wy) sx=0.6*wy/wx; else if(wy<0.6*wx) sy=0.6*wx/wy;}
+      var span=Math.max(wx*sx,wy*sy)||1;k=(Math.min(W,H)-80)/span;
+      if(o.k) k=Math.min(k,o.k);   // one scale shared by every choice (vadQ), so lengths compare across choices
+    }
+    layout();
+    // a force under 14 px is drawn at 14 px so it reads as an arrow, not a speck; Σ𝐹 is then drawn from the arrows
+    // as drawn. Not for a balanced VAD (a longer arrow would open the loop).
+    if(!o.closed&&Math.hypot(end[0],end[1])>1e-6*big0){
+      for(var pass=0;pass<3;pass++){var grew=false;
+        order.forEach(function(f,i){var px=Math.hypot(f.d[0]*sx,f.d[1]*sy)*em[i]*k;if(px<14){em[i]=14/(Math.hypot(f.d[0]*sx,f.d[1]*sy)*k);grew=true;}});
+        if(!grew) break;layout();}
+    }
+    if(o.measure) return k;
     var ox=W/2-(minx+maxx)/2*k*sx,oy=H/2+(miny+maxy)/2*k*sy;
     function P(p){return [ox+p[0]*k*sx,oy-p[1]*k*sy];}
     var u0=unit(order[0].d),perp=[-u0[1],u0[0]],out='',labels=[];
@@ -521,7 +573,8 @@ body:not(.mode-board) .board{display:none}
       }
       else ss=outSide([0,0],sum,sn,0);
       var s1=P(sum),dx2=collinear?sn[0]*shift:0,dy2=collinear?-sn[1]*shift:0;
-      out+=fArrow(s0[0]+dx2,s0[1]+dy2,s1[0]+dx2,s1[1]+dy2,3,'net');
+      // o.rev (a wrong choice): ΣF drawn the other way, from the last head back to the first tail
+      out+=o.rev?fArrow(s1[0]+dx2,s1[1]+dy2,s0[0]+dx2,s0[1]+dy2,3,'net'):fArrow(s0[0]+dx2,s0[1]+dy2,s1[0]+dx2,s1[1]+dy2,3,'net');
       segs.push([s0[0]+dx2,s0[1]+dy2,s1[0]+dx2,s1[1]+dy2]);
       labels.push({m:[(s0[0]+s1[0])/2+dx2,(s0[1]+s1[1])/2+dy2],n:[sn[0]*ss,-sn[1]*ss],t:[us[0],-us[1]],net:'Σ<tspan font-style="italic">F</tspan>',w:22,flip:!collinear});
     }
@@ -556,6 +609,7 @@ body:not(.mode-board) .board{display:none}
     });
     return svg(W,H,out,'diag');
   }
+  var SSvad=vadSVG;
   /* ---------- sketches (320 x 200): no vectors, only paths, objects and words ---------- */
   function pathHead(cx,cy,r,deg,ccw){
     var a=deg*D2,x=cx+r*Math.cos(a),y=cy-r*Math.sin(a),tx=-Math.sin(a)*(ccw?1:-1),ty=-Math.cos(a)*(ccw?1:-1),nx=-ty,ny=tx;
@@ -599,7 +653,7 @@ body:not(.mode-board) .board{display:none}
     var mid=sat?'<circle class="earth" cx="'+cx+'" cy="'+cy+'" r="32"/>'+words('Earth',cx,cy+5,'middle',12)
                 :'<circle class="pivot" cx="'+cx+'" cy="'+cy+'" r="5"/><line class="rope" x1="'+cx+'" y1="'+cy+'" x2="'+r1(x)+'" y2="'+r1(y)+'"/>';
     return sk('<circle class="path" cx="'+cx+'" cy="'+cy+'" r="'+r+'"/>'+pathHead(cx,cy,r,pos*45+100,ccw)+pathHead(cx,cy,r,pos*45+220,ccw)+mid+
-      (sat?'<rect class="obj" x="'+r1(x-8)+'" y="'+r1(y-8)+'" width="16" height="16" rx="2"/>':'<circle class="obj" cx="'+r1(x)+'" cy="'+r1(y)+'" r="10"/>')+
+      (sat?'<rect class="obj" x="'+r1(x-8)+'" y="'+r1(y-8)+'" width="16" height="16" rx="2"/>'+words('S',x+Math.cos(a)*22,y-Math.sin(a)*22+5,'middle',14):'<circle class="obj" cx="'+r1(x)+'" cy="'+r1(y)+'" r="10"/>')+
       words(sat?'seen from above, far out in space':'frictionless ice, seen from above',160,196,'middle',12));
   }
   function boxSk(moveWords){
@@ -1030,6 +1084,8 @@ body:not(.mode-board) .board{display:none}
   }
   function vadQ(sc){
     var fs=sc.forces,sum=sumOf(fs),o={w:220,h:190},list=[],nonG=fs.filter(notG);
+    // each choice is drawn later, all at one scale: {html: forces, vo: its own options}
+    function vadSVG(f,vo){return {f:f,vo:vo};}
     list.push({html:vadSVG(fs,o),ok:true});
     function rev(f){return fs.map(function(h){return h===f?{sub:h.sub,d:[-h.d[0],-h.d[1]],mag:h.mag}:h;});}
     if(sc.model==='B'){
@@ -1042,7 +1098,7 @@ body:not(.mode-board) .board{display:none}
     } else {
       // a tiny ΣF reversed looks like the right answer, so only when ΣF is a fair share of the biggest force
       var bigV=0;fs.forEach(function(f){bigV=Math.max(bigV,f.mag);});
-      if(Math.hypot(sum[0],sum[1])>=0.2*bigV) list.push({html:vadSVG(fs,{w:220,h:190,sum:[-sum[0],-sum[1]]}),ok:false,tag:'sumreversed',why:'Σ<i>F</i> goes from the tail of the first vector to the head of the last one, not the other way.'});
+      if(Math.hypot(sum[0],sum[1])>=0.2*bigV) list.push({html:vadSVG(fs,{w:220,h:190,rev:true}),ok:false,tag:'sumreversed',why:'Σ<i>F</i> goes from the tail of the first vector to the head of the last one, not the other way.'});
       if(fs.length>1) list.push({html:vadSVG(rev(pick(nonG)),o),ok:false,tag:'reversed',why:'In a VAD you can slide vectors, but never turn or reverse them. One force points the wrong way.'});
       // balanced version (ends where it started), if one force can be stretched to close it
       var closed=null;
@@ -1054,9 +1110,12 @@ body:not(.mode-board) .board{display:none}
         list.push({html:vadSVG(fs.filter(function(f){return f!==gone2;}),o),ok:false,tag:'missing',why:'A force is missing. Every force on the FBD appears exactly once in the VAD.'});
       }
     }
+    list=list.slice(0,4);
+    var kk=Math.min.apply(null,list.map(function(c){return SSvad(c.html.f,Object.assign({},c.html.vo,{measure:true}));}));
+    list.forEach(function(c){c.html=SSvad(c.html.f,Object.assign({},c.html.vo,{k:kk}));});
     var fbd='<div class="mini"><div class="label">FBD</div>'+fbdSVG(fs,{w:200,h:170,surface:sc.surface})+'</div>';
     return {sc:sc,model:sc.model,title:'Pick the VAD',prompt:'You have been provided the FBD of the '+sc.obj+'. Which VAD (vector addition diagram) is correct?',
-      left:leftFor(sc,fbd),kind:'choice',choices:shuffle(list.slice(0,4)),
+      left:leftFor(sc,fbd),kind:'choice',choices:shuffle(list),
       explain:sc.model==='B'?'Add the forces head to tail without turning them. Balanced forces end where they started: Σ<i>F</i> = 0.'
         :'Add the forces head to tail without turning them; Σ<i>F</i> runs from the first tail to the last head.'};
   }
@@ -1161,7 +1220,7 @@ body:not(.mode-board) .board{display:none}
     function X(s){return x0+s/tmax*tw;}function Y(u){return y0-u/vmax*vh;}
     var out='';
     for(var s=0;s<=tmax;s++) out+='<line class="grid" x1="'+r1(X(s))+'" y1="'+r1(Y(0))+'" x2="'+r1(X(s))+'" y2="'+r1(Y(vmax))+'"/>';
-    for(var u=0;u<=vmax;u+=2){out+='<line class="grid" x1="'+x0+'" y1="'+r1(Y(u))+'" x2="'+r1(X(tmax))+'" y2="'+r1(Y(u))+'"/>';out+=words(u,x0-6,Y(u)+4,'end',11);}
+    for(var u=0;u<=vmax;u+=2){out+='<line class="grid" x1="'+x0+'" y1="'+r1(Y(u))+'" x2="'+r1(X(tmax))+'" y2="'+r1(Y(u))+'"/>';out+=words(mn(+u.toFixed(4)),x0-6,Y(u)+4,'end',11);}
     for(s=0;s<=tmax;s+=1) if(s%2===0||tmax<=8) out+=words(s,X(s),y0+15,'middle',11);
     out+='<line class="axis" x1="'+x0+'" y1="'+y0+'" x2="'+r1(X(tmax)+4)+'" y2="'+y0+'"/><line class="axis" x1="'+x0+'" y1="'+y0+'" x2="'+x0+'" y2="'+r1(Y(vmax)-4)+'"/>';
     out+='<polyline class="vt" points="'+t.map(function(s,i){return r1(X(s))+','+r1(Y(v[i]));}).join(' ')+'"/>';
@@ -1180,12 +1239,12 @@ body:not(.mode-board) .board{display:none}
     function X(t){return x0+t/o.tmax*(x1-x0);}function Y(y){return yB-(y-o.ymin)/(o.ymax-o.ymin)*(yB-yT);}
     var out='',yz=Y(Math.max(o.ymin,Math.min(o.ymax,0)));
     if(o.ticks){
-      for(var t=0;t<=o.tmax+1e-9;t+=o.ticks.t){out+='<line class="grid" x1="'+r1(X(t))+'" y1="'+yT+'" x2="'+r1(X(t))+'" y2="'+yB+'"/>'+words(t,X(t),yB+14,'middle',11);}
-      for(var y=Math.ceil(o.ymin/o.ticks.y-1e-9)*o.ticks.y;y<=o.ymax+1e-9;y+=o.ticks.y){out+='<line class="grid" x1="'+x0+'" y1="'+r1(Y(y))+'" x2="'+x1+'" y2="'+r1(Y(y))+'"/>'+words(y,x0-5,Y(y)+4,'end',11);}
+      for(var t=0;t<=o.tmax+1e-9;t+=o.ticks.t){out+='<line class="grid" x1="'+r1(X(t))+'" y1="'+yT+'" x2="'+r1(X(t))+'" y2="'+yB+'"/>'+words(mn(+t.toFixed(4)),X(t),yB+14,'middle',11);}
+      for(var y=Math.ceil(o.ymin/o.ticks.y-1e-9)*o.ticks.y;y<=o.ymax+1e-9;y+=o.ticks.y){out+='<line class="grid" x1="'+x0+'" y1="'+r1(Y(y))+'" x2="'+x1+'" y2="'+r1(Y(y))+'"/>'+words(mn(+y.toFixed(4)),x0-5,Y(y)+4,'end',11);}
     } else out+=words('0',x0-5,yz+4,'end',11);
     out+='<line class="axis" x1="'+x0+'" y1="'+r1(yB)+'" x2="'+x0+'" y2="'+(yT-8)+'"/><line class="axis" x1="'+x0+'" y1="'+r1(yz)+'" x2="'+(x1+6)+'" y2="'+r1(yz)+'"/>';
     out+='<polyline class="'+(o.cls||'vt')+'" points="'+pts.map(function(p){return r1(X(p[0]))+','+r1(Y(p[1]));}).join(' ')+'"/>';
-    out+=words(o.ylab,x0+5,13,'start',12)+words('<tspan font-style="italic">t</tspan> (s)',x1+4,yz<yT+24?yz+16:yz-6,'end',12);
+    out+=words(o.ylab,x0+5,13,'start',12)+words('<tspan font-style="italic">t</tspan> (s)',x1+4,yz+16<=H-2&&!(o.ticks&&yz>yB-20)||yz<yT+24?yz+16:yz-6,'end',12);
     return svg(W,H,out,'sketch');
   }
   // candidates [{fn, ok, tag, why, cls}] -> choices: the correct one and up to 3 distinct distractors, in one frame
@@ -1195,7 +1254,13 @@ body:not(.mode-board) .board{display:none}
     if(hi-lo<1e-9){lo=-1;hi=1;}var pad=(hi-lo)*0.1;lo-=pad;hi+=pad;
     var seen={},keep=[];
     cands.forEach(function(c){var sig=c.pts.filter(function(p,i){return i%5===0;}).map(function(p){return Math.round(p[1]/(hi-lo)*40);}).join(',');if(!seen[sig]){seen[sig]=1;keep.push(c);}});
-    var bad=shuffle(keep.filter(function(c){return !c.ok;})).slice(0,3);
+    // a choice must look different: at least 10% of the frame from every other choice somewhere, and a line that
+    // isn't zero must not hug the t axis (it would read as zero). Looser ones only if too few are left.
+    var gap=function(a,b){var m=0;a.pts.forEach(function(p,i){m=Math.max(m,Math.abs(p[1]-b.pts[i][1]));});return m;};
+    var hugs=function(c){var m=0;c.pts.forEach(function(p){m=Math.max(m,Math.abs(p[1]));});return m>1e-9&&m<0.08*(hi-lo);};
+    var good=[keep[0]],loose=[];
+    shuffle(keep.slice(1)).forEach(function(c){if(c.ok) return;(!hugs(c)&&good.every(function(g){return gap(c,g)>=0.1*(hi-lo);})?good:loose).push(c);});
+    var bad=good.slice(1).concat(loose).slice(0,3);
     return shuffle([keep[0]].concat(bad)).map(function(c){return {html:plotSVG(c.pts,{tmax:o.tmax,ymin:lo,ymax:hi,ylab:o.ylab,cls:c.cls||o.cls}),ok:!!c.ok,tag:c.tag,why:c.why};});
   }
   /* Motion map (Richard's rules): a dot at each clock reading (usually Δt = 1 s). Each dot's velocity vector starts at the
@@ -1220,23 +1285,35 @@ body:not(.mode-board) .board{display:none}
     out+=vert?'<line class="axis" x1="'+line+'" y1="'+(H-8)+'" x2="'+line+'" y2="22"/>'+words('<tspan font-style="italic">'+ax+'</tspan> (m)',line-4,14,'start',12)
              :'<line class="axis" x1="8" y1="'+line+'" x2="'+(W-8)+'" y2="'+line+'"/>'+words('<tspan font-style="italic">'+ax+'</tspan> (m)',W-6,line-8,'end',12);
     for(var m=Math.ceil(lo/step-1e-9)*step;m<=hi+1e-9;m+=step){var z=P(m);
-      out+=vert?'<line class="axis" x1="'+(line-4)+'" y1="'+r1(z)+'" x2="'+(line+4)+'" y2="'+r1(z)+'"/>'+words(m,line-7,z+4,'end',10)
-               :'<line class="axis" x1="'+r1(z)+'" y1="'+(line-4)+'" x2="'+r1(z)+'" y2="'+(line+4)+'"/>'+words(m,z,line+16,'middle',10);}
-    var row=0,dir0=0,last=[[-999,0],[-999,0]];
+      out+=vert?'<line class="axis" x1="'+(line-4)+'" y1="'+r1(z)+'" x2="'+(line+4)+'" y2="'+r1(z)+'"/>'+words(mn(+m.toFixed(4)),line-7,z+4,'end',10)
+               :'<line class="axis" x1="'+r1(z)+'" y1="'+(line-4)+'" x2="'+r1(z)+'" y2="'+(line+4)+'"/>'+words(mn(+m.toFixed(4)),z,line+16,'middle',10);}
+    var row=0,dir0=0,last=[[-999,0],[-999,0]],ext=[0,0,W,H],rest=null;
     pos.forEach(function(x,i){
       var v=vel[i],sv=Math.abs(v)<1e-6?0:Math.sign(v);
+      // at rest for several clock readings in a row: one dot, one label v⃗i–j (not a tower of labels)
+      if(!sv&&rest&&Math.abs(x-rest.x)<1e-6){rest.j=i;return;}
+      if(rest&&rest.j>rest.i) labs=labs.slice(0,rest.at)+vLab(rest.lx,rest.ly,rest.i+'–'+rest.j,rest.an);
+      rest=null;
       if(sv&&!dir0) dir0=sv; else if(dir0&&sv&&sv!==dir0) row=1;
       var c=P(x),cx=vert?line+30+row*62:c,cy=vert?c:line-24-row*36;
       dots+='<circle class="'+cls+'" cx="'+r1(cx)+'" cy="'+r1(cy)+'" r="5"/>';
-      var L=sv?v*dt/2*k:0,ex=vert?cx:cx+L,ey=vert?cy+L:cy;
+      // half-scale, but at least 13 px so a small velocity isn't hidden under the dot (no arrow means v = 0)
+      var L=sv?v*dt/2*k:0;if(sv&&Math.abs(L)<13) L=sv*13;
+      var ex=vert?cx:cx+L,ey=vert?cy+L:cy;
       if(sv) arr+=fArrow(cx,cy,ex,ey,2.2,vcls);
       // the label: on the arrow's middle (beside it for a vertical map), or at the dot when v = 0; staggered when crowded
       var lx=vert?cx+9:(cx+ex)/2,ly=vert?(cy+ey)/2+5:cy-10,l=last[row];
       // crowded (too close to the last label in this row): one level further out than it, so stacked dots don't stack labels
       var crowd=vert?Math.abs(ly-l[0])<15:Math.abs(lx-l[0])<20;l[0]=vert?ly:lx;l[1]=crowd?l[1]+1:0;
       if(vert) lx+=l[1]*16; else ly-=l[1]*17;
+      if(!sv) rest={x:x,i:i,j:i,at:labs.length,lx:lx,ly:ly,an:vert?'start':'middle'};
       labs+=vLab(lx,ly,i,vert?'start':'middle');
+      ext[1]=Math.min(ext[1],ly-17);ext[2]=Math.max(ext[2],lx+(vert?30:16));
     });
+    if(rest&&rest.j>rest.i) labs=labs.slice(0,rest.at)+vLab(rest.lx,rest.ly,rest.i+'–'+rest.j,rest.an);
+    // grow the frame so no stacked label is cut off
+    var dy=Math.max(0,-ext[1]),W2=Math.max(W,ext[2]);
+    if(dy||W2>W) return svg(W2,H+dy,'<g transform="translate(0,'+r1(dy)+')">'+out+arr+dots+labs+'</g>','sketch mm');
     return svg(W,H,out+arr+dots+labs,'sketch mm');
   }
   function cvMotion(){
@@ -1263,7 +1340,7 @@ body:not(.mode-board) .board{display:none}
         c.push({fn:function(t){return x0-v*t;},tag:'direction',why:'Check the direction: the dots move to the '+dirW(v)+', so the position '+(v>0?'increases':'decreases')+' and the line slopes '+(v>0?'up':'down')+'.'});
         c.push({fn:function(){return x0;},tag:'rest',why:'A flat x–t line means the cart stays in one place. The dots show it moving.'});
         c.push({fn:function(t){return (x0?-x0:-v*3)+v*t;},tag:'start',why:'Check where it starts: the first dot (0 s) is '+x0w+'.'});
-        c.push({fn:function(t){return x0+v*t*t/5;},tag:'curve',why:'A curved x–t graph means the velocity is changing. Equally spaced dots mean constant velocity: a straight line.'});
+        c.push({fn:function(t){return x0+v*t*t*t/25;},tag:'curve',why:'A curved x–t graph means the velocity is changing. Equally spaced dots mean constant velocity: a straight line.'});
       } else {
         c.push({fn:mo.v,ok:true});
         c.push({fn:function(){return -v;},tag:'direction',why:'Check the sign: the cart moves to the '+dirW(v)+', so its velocity is '+(v>0?'positive (above the t axis)':'negative (below the t axis)')+'.'});
@@ -1361,8 +1438,8 @@ body:not(.mode-board) .board{display:none}
     var t=(xB-xA)/(vA-vB),x=xA+vA*t,askX=R()<0.4;
     var steps=['Cart A: '+VX+'<sub>A</sub> = '+sgn(vA,'m/s')+'<i>t</i> + '+sgn(xA,'m'),'Cart B: '+VX+'<sub>B</sub> = '+sgn(vB,'m/s')+'<i>t</i> + '+sgn(xB,'m'),
       'They meet when '+VX+'<sub>A</sub> = '+VX+'<sub>B</sub>: '+sgn(vA,'m/s')+'<i>t</i> + '+sgn(xA,'m')+' = '+sgn(vB,'m/s')+'<i>t</i> + '+sgn(xB,'m'),
-      '<i>t</i> = ('+num(xB)+' m − '+sgn(xA,'m')+') / ('+num(vA)+' m/s − '+sgn(vB,'m/s')+') = '+(askX?ans(t)+' s':'<b>'+ans(t)+' s</b>')];
-    if(askX) steps.push(VX+' = '+sgn(vA,'m/s')+'('+ans(t)+' s) + '+sgn(xA,'m')+' = <b>'+ans(x)+' m</b>');
+      '<i>t</i> = ('+num(xB)+' m − '+sgn(xA,'m')+') / ('+num(vA)+' m/s − '+sgn(vB,'m/s')+') = '+(askX?mid(t)+' s':'<b>'+ans(t)+' s</b>')];
+    if(askX) steps.push(VX+' = '+sgn(vA,'m/s')+'('+mid(t)+' s) + '+sgn(xA,'m')+' = <b>'+ans(vA*pv(mid(t))+xA)+' m</b>');
     return {sc:null,model:'V',title:'Two carts',kind:'num',
       left:'<p>Two carts roll at constant speeds on a long, straight track. At clock reading <i>t</i> = 0 s, cart A is at '+VX+' = '+sgn(xA,'m')+' moving to the right at '+vA+' m/s, and cart B is at '+VX+' = '+sgn(xB,'m')+' moving to the '+(vB>0?'right':'left')+' at '+Math.abs(vB)+' m/s. Right is positive.</p>'+trackSk(xA,xB,vA,vB),
       prompt:askX?'Where are the carts when they meet? Give the position '+VX+' (use a minus sign for left of 0).':'At what clock reading do the carts meet?',
@@ -1383,8 +1460,8 @@ body:not(.mode-board) .board{display:none}
       q.val=askD?d:t;q.unit=askD?'m':'s';
       q.hint='Sketch the <i>v–t</i> graph: a straight line from '+v0+' m/s down to 0. The slope is the acceleration'+(askD?' and the distance is the area under it.':'.');
       q.steps=['Sketch the <i>v–t</i> graph: a straight line from '+v0+' m/s down to 0 m/s.',
-        'Slope = <i>a</i>, so Δ<i>t</i> = Δ<i>v</i> / <i>a</i> = ('+v0+' m/s) / ('+aa+' '+MPSS+') = '+(askD?ans(t)+' s':'<b>'+ans(t)+' s</b>')];
-      if(askD) q.steps.push('Distance = area under the <i>v–t</i> graph = ½('+ans(t)+' s)('+v0+' m/s) = <b>'+ans(d)+' m</b>');
+        'Slope = <i>a</i>, so Δ<i>t</i> = Δ<i>v</i> / <i>a</i> = ('+v0+' m/s) / ('+aa+' '+MPSS+') = '+(askD?mid(t)+' s':'<b>'+ans(t)+' s</b>')];
+      if(askD) q.steps.push('Distance = area under the <i>v–t</i> graph = ½('+mid(t)+' s)('+v0+' m/s) = <b>'+ans(0.5*pv(mid(t))*v0)+' m</b>');
     } else if(kind==='speed'){
       var v1=pick([0,2,4,5,6,8]),T=pick([2,3,4,5,6]),aa2=pick([1,1.5,2,2.5,3]),v2=v1+aa2*T,askA=R()<0.5,dist=(v1+v2)/2*T;
       q.left='<p>A runner speeds up steadily from '+num(v1)+' m/s to '+num(v2)+' m/s in '+T+' s, moving in a straight line.</p>';
@@ -1397,16 +1474,16 @@ body:not(.mode-board) .board{display:none}
       var row=pick([[10,15],[10,40],[10,75],[20,25],[20,60],[5,18.75],[15,8.75]]),u=row[0],h=row[1],tu=u/10,rise=u*u/20,H=h+rise,td=Math.sqrt(H/5);
       var what=pick(['top','land','vland','tup']);
       q.left='<p>A ball is thrown straight up at '+u+' m/s from the edge of a roof '+num(h)+' m above the ground. On the way down it misses the roof and lands on the ground. Up is positive and '+VA+' = (−10 '+MPSS+').</p>'+buildingSk(h,H);
-      var s=['At the top <i>v</i> = 0. Time to the top: Δ<i>t</i> = Δ<i>v</i>/<i>a</i> = (0 − '+u+' m/s)/(−10 '+MPSS+') = '+ans(tu)+' s'];
+      var s=['At the top <i>v</i> = 0. Time to the top: Δ<i>t</i> = Δ<i>v</i>/<i>a</i> = (0 − '+u+' m/s)/(−10 '+MPSS+') = '+(what==='tup'?ans(tu):mid(tu))+' s'];
       if(what==='tup'){q.prompt='How long does the ball take to reach the top of its path?';q.val=tu;q.unit='s';s[0]=s[0].replace(ans(tu)+' s','<b>'+ans(tu)+' s</b>');}
       else {
-        s.push('Rise = area under the <i>v–t</i> graph = ½('+ans(tu)+' s)('+u+' m/s) = '+ans(rise)+' m');
+        s.push('Rise = area under the <i>v–t</i> graph = ½('+mid(tu)+' s)('+u+' m/s) = '+mid(0.5*pv(mid(tu))*u)+' m');
         s.push('Highest point above the ground: '+num(h)+' m + '+ans(rise)+' m = '+(what==='top'?'<b>'+ans(H)+' m</b>':ans(H)+' m'));
         if(what==='top'){q.prompt='How high above the ground does the ball get?';q.val=H;q.unit='m';}
         else {
-          s.push('From the top it falls '+ans(H)+' m from rest: '+ans(H)+' m = ½(10 '+MPSS+')<i>t</i>², so <i>t</i> = √(2 · '+ans(H)+' m / 10 '+MPSS+') = '+ans(td)+' s');
-          if(what==='land'){q.prompt='At what clock reading does the ball hit the ground? (It is thrown at <i>t</i> = 0 s.)';q.val=tu+td;q.unit='s';s.push('Total: '+ans(tu)+' s + '+ans(td)+' s = <b>'+ans(tu+td)+' s</b>');}
-          else {q.prompt='How fast is the ball moving just before it hits the ground?';q.val=10*td;q.unit='m/s';q.abs=true;s.push(VVv+' = (−10 '+MPSS+')('+ans(td)+' s) = −'+ans(10*td)+' m/s, so the speed is <b>'+ans(10*td)+' m/s</b>');}
+          s.push('From the top it falls '+mid(H)+' m from rest: (−'+mid(H)+' m) = ½(−10 '+MPSS+')<i>t</i>², so <i>t</i> = √(2 · '+mid(H)+' m / 10 '+MPSS+') = '+mid(td)+' s');
+          if(what==='land'){q.prompt='At what clock reading does the ball hit the ground? (It is thrown at <i>t</i> = 0 s.)';q.val=tu+td;q.unit='s';s.push('Total: '+mid(tu)+' s + '+mid(td)+' s = <b>'+ans(pv(mid(tu))+pv(mid(td)))+' s</b>');}
+          else {q.prompt='How fast is the ball moving just before it hits the ground?';q.val=10*td;q.unit='m/s';q.abs=true;s.push(VVv+' = (−10 '+MPSS+')('+mid(td)+' s) = −'+ans(10*pv(mid(td)))+' m/s, so the speed is <b>'+ans(10*pv(mid(td)))+' m/s</b>');}
         }
       }
       q.steps=s;q.hint='At the top the velocity is zero. Use the <i>v–t</i> graph: the slope is −10 '+MPSS+' and the area is the displacement.';
@@ -1432,7 +1509,7 @@ body:not(.mode-board) .board{display:none}
   }
   function launchText(L){
     if(L.comp) return 'A ball is kicked from level ground. It leaves the ground moving '+num(L.vx)+' m/s forward and '+num(L.vy)+' m/s upward, and lands back on the ground. Ignore air resistance.';
-    return L.kind==='h'?'A ball rolls off the edge of a '+(L.h<=2?'table':'cliff')+' '+num(L.h)+' m high at '+num(L.vx)+' m/s and lands on the floor. Ignore air resistance.'
+    return L.kind==='h'?'A ball rolls off the edge of a '+(L.h<=2?'table':'cliff')+' '+num(L.h)+' m high at '+num(L.vx)+' m/s and lands on the '+(L.h<=2?'floor':'ground')+'. Ignore air resistance.'
       :'A ball is kicked from level ground at '+num(L.v)+' m/s, '+L.th+'° above the horizontal, and lands back on the ground. Ignore air resistance.';
   }
   function compStep(c){return {ans:c==='x'?'V':'A',prompt:'The ball’s '+(c==='x'?'horizontal':'vertical')+' motion is…',why:COMP_WHY[c]};}
@@ -1487,7 +1564,8 @@ body:not(.mode-board) .board{display:none}
       cand.push({fn:function(t){return L.vy-g*t;},tag:'swapped',why:'That sloped line is the vertical velocity. Horizontally nothing changes the velocity.'});
     } else {
       cand.push({fn:function(t){return L.vy-g*t;},ok:true});
-      cand.push({fn:function(){return L.vy||-L.vx;},tag:'yconst',why:'Gravity changes the vertical velocity by 10 m/s every second, so the line slopes down.'});
+      if(L.kind!=='a') cand.push({fn:function(){return 0;},tag:'yzero',why:'It rolls off with zero vertical velocity, but gravity then speeds it up downward, so '+vec('v','y')+' doesn’t stay zero.'});
+      cand.push({fn:function(){return L.vy||-g*L.tf;},tag:'yconst',why:'Gravity changes the vertical velocity by 10 m/s every second, so the line slopes down.'});
       if(L.kind==='a') cand.push({fn:function(t){return Math.abs(L.vy-g*t);},tag:'speed',why:'Up is positive and down is negative: '+vec('v','y')+' goes through zero at the top and keeps going, below zero. It doesn’t bounce back up.'});
       cand.push({fn:function(t){return -L.vy+g*t;},tag:'slopesign',why:'Gravity points down, so '+vec('v','y')+' keeps decreasing: the slope is −10 '+MPSS+'.'});
       cand.push({fn:function(){return L.vx;},tag:'swapped',why:'That flat line is the horizontal velocity. Vertically, gravity keeps changing the velocity.'});
@@ -1501,12 +1579,12 @@ body:not(.mode-board) .board{display:none}
   }
   function angledSteps(v,th,what,lab){
     var vx=v*Math.cos(th*D2),vy=v*Math.sin(th*D2),tu=vy/g,tf=2*tu,R=vx*tf,H=vy*vy/(2*g);
-    var s=['Split the launch velocity: '+vec('v','0x')+' = '+lab+' cos '+th+'° = '+ans(vx)+' m/s, and '+vec('v','0y')+' = '+lab+' sin '+th+'° = '+ans(vy)+' m/s',
-      'Vertical (UAPM, '+VA+' = −10 '+MPSS+'): at the top '+vec('v','y')+' = 0, so the time to the top is ('+ans(vy)+' m/s)/(10 '+MPSS+') = '+ans(tu)+' s'];
-    if(what==='height') s.push('Height = area under the '+vec('v','y')+'–<i>t</i> graph up to the top = ½('+ans(tu)+' s)('+ans(vy)+' m/s) = <b>'+ans(H)+' m</b>');
+    var s=['Split the launch velocity: '+vec('v','0x')+' = '+lab+' cos '+th+'° = '+mid(vx)+' m/s, and '+vec('v','0y')+' = '+lab+' sin '+th+'° = '+mid(vy)+' m/s',
+      'Vertical (UAPM, '+VA+' = −10 '+MPSS+'): at the top '+vec('v','y')+' = 0, so the time to the top is ('+mid(vy)+' m/s)/(10 '+MPSS+') = '+mid(tu)+' s'];
+    if(what==='height') s.push('Height = area under the '+vec('v','y')+'–<i>t</i> graph up to the top = ½('+mid(tu)+' s)('+mid(vy)+' m/s) = <b>'+ans(0.5*pv(mid(tu))*pv(mid(vy)))+' m</b>');
     else {
-      s.push('Back down to the launch height takes just as long: time in the air = 2('+ans(tu)+' s) = '+(what==='time'?'<b>'+ans(tf)+' s</b>':ans(tf)+' s'));
-      if(what==='range') s.push('Horizontal (CVPM): Δ'+VX+' = '+vec('v','x')+'<i>t</i> = ('+ans(vx)+' m/s)('+ans(tf)+' s) = <b>'+ans(R)+' m</b>');
+      s.push('Back down to the launch height takes just as long: time in the air = 2('+mid(tu)+' s) = '+(what==='time'?'<b>'+ans(tf)+' s</b>':mid(2*pv(mid(tu)))+' s'));
+      if(what==='range') s.push('Horizontal (CVPM): Δ'+VX+' = '+vec('v','x')+'<i>t</i> = ('+mid(vx)+' m/s)('+mid(2*pv(mid(tu)))+' s) = <b>'+ans(pv(mid(vx))*2*pv(mid(tu)))+' m</b>');
     }
     return {steps:s,val:what==='height'?H:what==='time'?tf:R,unit:what==='height'||what==='range'?'m':'s'};
   }
@@ -1518,8 +1596,8 @@ body:not(.mode-board) .board{display:none}
       q.prompt=dist?'How far from the '+(L.h<=2?'table':'cliff')+' (horizontally) does the ball land?':'How long is the ball in the air?';
       q.val=dist?L.R:L.tf;q.unit=dist?'m':'s';
       q.steps=['Vertical (UAPM): it starts with '+vec('v','0y')+' = 0 and falls '+num(L.h)+' m with '+VA+' = −10 '+MPSS,
-        num(L.h)+' m = ½(10 '+MPSS+')<i>t</i>², so <i>t</i> = √(2 · '+num(L.h)+' m / 10 '+MPSS+') = '+(dist?ans(L.tf)+' s':'<b>'+ans(L.tf)+' s</b>')];
-      if(dist) q.steps.push('Horizontal (CVPM): Δ'+VX+' = '+vec('v','x')+'<i>t</i> = ('+num(L.vx)+' m/s)('+ans(L.tf)+' s) = <b>'+ans(L.R)+' m</b>');
+        'Δ'+vec('y')+' = ½'+VA+'<i>t</i>²: (−'+num(L.h)+' m) = ½(−10 '+MPSS+')<i>t</i>², so <i>t</i> = √(2 · '+num(L.h)+' m / 10 '+MPSS+') = '+(dist?mid(L.tf)+' s':'<b>'+ans(L.tf)+' s</b>')];
+      if(dist) q.steps.push('Horizontal (CVPM): Δ'+VX+' = '+vec('v','x')+'<i>t</i> = ('+num(L.vx)+' m/s)('+mid(L.tf)+' s) = <b>'+ans(L.vx*pv(mid(L.tf)))+' m</b>');
       q.hint='Do the vertical motion first: it falls '+num(L.h)+' m starting with zero vertical velocity. That gives the time.';
     } else {
       var what=pick(['time','range','height']),r=angledSteps(L.v,L.th,what,'('+num(L.v)+' m/s)');
@@ -1669,6 +1747,7 @@ body:not(.mode-board) .board{display:none}
     res.tries=ok?(first?1:2):0;
     $('qIdTag').hidden=false;   // shown only once it's answered, so it can't be looked up first
     $('qDone').hidden=false;$('qDone').focus();
+    var oa=window.SSQ.onAnswer;window.SSQ.onAnswer=null;if(oa) oa(res);   // multiplayer: credit it now and pause the clock while the solution is read
     $('qDone').onclick=function(){$('qwrap').hidden=true;var r=res;q=null;if(done) done(r);};
   }
   function choose(i,b){
@@ -1750,7 +1829,264 @@ body:not(.mode-board) .board{display:none}
     $('qSol').innerHTML=open?html:'<details><summary>Show the worked solution</summary>'+html+'</details>';
   }
   function openId(id,onDone){var p=parseId(id);if(!p) return false;open(p.skill,onDone,p.seed,p.code);return true;}
-  window.SSQ={open:open,openId:openId,parseId:parseId,types:TNAMES,skills:SKILLS,models:MODELS,pickable:PICKABLE,mastery:mastery,MASTER_DAYS:MASTER_DAYS};
+  window.SSQ={draw:{plot:plotSVG,map:mapSVG,MPSS:MPSS},open:open,openId:openId,parseId:parseId,types:TNAMES,skills:SKILLS,models:MODELS,pickable:PICKABLE,mastery:mastery,MASTER_DAYS:MASTER_DAYS};
+})();
+</script>
+
+<script>
+/* ======================================================================
+   Retrieval practice (final-review version). window.SSR.make(cat, seed) builds one quick question: a prompt and four
+   choices, one right. Five categories (Richard's):
+     VOC  Vocabulary and meaning        UNIT Units and symbols        MATH Mental math (numbers only)
+     ALG  One Step Algebra (one physics relationship, one rearrangement, friendly numbers)
+     REP  Connections between representations (graphs, motion maps, words)
+   IDs are RET-CAT-seed and rebuild the same question (seeded mulberry32), like the physics questions.
+   Written in our own words; nothing is copied from quizzes or exams. g = 10 N/kg.
+   For multiplayer these fill the wait while another player answers (power-ups). ?retrieval opens a preview panel.
+   ====================================================================== */
+(function(){
+  'use strict';
+  var st=1;
+  function R(){st=st+0x6D2B79F5|0;var t=Math.imul(st^st>>>15,1|st);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;}
+  function ri(a,b){return a+Math.floor(R()*(b-a+1));}
+  function pick(a){return a[Math.floor(R()*a.length)];}
+  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(R()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  var D=window.SSQ.draw,MPSS=D.MPSS;
+  // numbers: true minus sign, no float noise
+  function n(x){x=+(+x).toPrecision(10);return (x<0?'−':'')+Math.abs(x);}
+  function I(s){return '<i>'+s+'</i>';}
+  function F(sub){return '<i>F</i><sub>'+sub+'</sub>';}
+  function V(s,sub){return '<i class="vec">'+s+'</i>'+(sub!==undefined?'<sub>'+sub+'</sub>':'');}
+
+  // one right answer and distractors -> 4 distinct choices (by their html), shuffled; more distractors than needed is fine
+  function mcq(prompt,right,wrong,why,o){
+    var seen={},ch=[{html:right,ok:true}];seen[right]=1;
+    wrong.forEach(function(w){if(ch.length<4&&w!=null&&!seen[w]){seen[w]=1;ch.push({html:w,ok:false});}});
+    if(ch.length<4) throw new Error('too few distinct choices: '+prompt);
+    return Object.assign({prompt:prompt,choices:shuffle(ch),why:why||''},o||{});
+  }
+  // numeric: right value and candidate wrong values (filtered: distinct, not equal to the right one)
+  function nums(v,cands,fmt){fmt=fmt||n;return {right:fmt(v),wrong:shuffle(cands.filter(function(c){return isFinite(c)&&Math.abs(c-v)>1e-9&&(c===0||Math.abs(c)>=1e-5)&&Math.abs(c-(+c.toPrecision(5)))<1e-9*Math.max(1,Math.abs(c));})).map(fmt)};}
+
+  /* ---------- 1. Vocabulary and meaning ---------- */
+  var VOCAB=[
+    ['position','where an object is, measured from a chosen zero (the origin)'],
+    ['displacement','the change in position, from where it started to where it ended (Δ'+I('x')+')'],
+    ['distance','the total length of the path traveled, whatever the direction'],
+    ['velocity','how fast position changes, and in which direction'],
+    ['speed','how fast something moves, with no direction (the size of the velocity)'],
+    ['acceleration','how fast velocity changes, and in which direction'],
+    ['force','a push or pull on one object by another object (an interaction)'],
+    ['net force (Σ'+I('F')+')','the vector sum of all the forces on an object'],
+    ['balanced forces','forces on an object that add to zero, so its velocity doesn’t change'],
+    ['normal force','the push of a surface on an object, perpendicular to the surface'],
+    ['tension','the pull of a rope or string on an object, along the rope'],
+    ['friction','the force of a surface on an object, parallel to the surface, opposing sliding'],
+    ['gravitational force','Earth’s pull on an object, '+I('mg')+', straight down'],
+    ['mass','how much an object resists a change in its velocity (its inertia), in kg'],
+    ['inertia','an object’s tendency to keep the velocity it has'],
+    ['free body diagram','the object as a dot, with an arrow from the dot for each force on it'],
+    ['vector addition diagram','the forces drawn head to tail to find Σ'+I('F')],
+    ['motion map','dots at equal time intervals, each with its velocity vector'],
+    ['projectile','an object in flight with only gravity acting on it'],
+    ['centripetal','pointing toward the center of the circle'],
+    ['vector','a quantity with a size and a direction'],
+    ['scalar','a quantity with a size but no direction'],
+    ['instantaneous velocity','the velocity at one moment: the slope of the tangent on an '+I('x')+'–'+I('t')+' graph'],
+    ['average velocity','the displacement divided by the time it took'],
+    ['coefficient of friction (μ)','friction divided by the normal force, a property of the two surfaces']];
+  var MODEL_WORDS=[['CVPM','constant velocity'],['UAPM','constant acceleration in a straight line'],['PMPM','launched, then only gravity acts'],
+    ['BFPM','forces balanced: velocity constant or zero'],['UbFPM','forces unbalanced: speed changing in a straight line'],['CnFPM','speed constant while the direction keeps turning: a circle']];
+  function voc(){
+    var r=R();
+    if(r<0.2){   // models
+      var mi=ri(0,5),m=MODEL_WORDS[mi],pal={CVPM:'BFPM',BFPM:'CVPM',UAPM:'UbFPM',UbFPM:'UAPM'}[m[0]],others=MODEL_WORDS.filter(function(x,i){return i!==mi&&x[0]!==pal;});
+      return R()<0.5?mcq('Which model fits: '+m[1]+'?',m[0],shuffle(others).map(function(x){return x[0];}),m[0]+': '+m[1]+'.')
+        :mcq(m[0]+' is the model for…',m[1],shuffle(others).map(function(x){return x[1];}),m[0]+': '+m[1]+'.');
+    }
+    var k=ri(0,VOCAB.length-1),it=VOCAB[k],rest=shuffle(VOCAB.filter(function(x,i){return i!==k;}));
+    return r<0.6?mcq('Which word means: '+it[1]+'?',it[0],rest.map(function(x){return x[0];}),'<b>'+it[0]+'</b>: '+it[1]+'.')
+      :mcq('What does <b>'+it[0]+'</b> mean?',it[1],rest.map(function(x){return x[1];}),'<b>'+it[0]+'</b>: '+it[1]+'.');
+  }
+
+  /* ---------- 2. Units and symbols ---------- */
+  var UNITS=[['position','m'],['displacement','m'],['time','s'],['velocity','m/s'],['acceleration',MPSS],['the acceleration of a falling object ('+I('a')+'<sub>g</sub>)',MPSS],['force','N'],['mass','kg'],
+    ['gravitational field strength ('+I('g')+')','N/kg'],['coefficient of friction (μ)','N/N'],['the slope of a velocity–time graph',MPSS],
+    ['the slope of a position–time graph','m/s'],['the area under a velocity–time graph','m']];
+  var UNIT_POOL=['m','s','m/s',MPSS,'N','kg','N/kg','N/N'];
+  var SYMS=[
+    ['Δ (as in Δ'+I('x')+')','the change in: final minus initial'],
+    ['Σ (as in Σ'+I('F')+')','the sum of'],
+    [I('v')+'<sub>i</sub>','the initial velocity'],
+    [I('v')+'<sub>f</sub>','the final velocity'],
+    [I('x')+'<sub>i</sub>','the initial position'],
+    [I('a'),'the acceleration'],
+    ['Δ'+I('t'),'the time interval'],
+    [I('m'),'the mass'],
+    [I('g'),'the gravitational field strength, 10 N/kg near Earth'],
+    ['μ<sub>k</sub>','the coefficient of kinetic (sliding) friction'],
+    [F('NBG'),'the normal force on the box by the ground'],
+    [F('gBE'),'the gravitational force on the box by Earth'],
+    [F('TBR'),'the tension force on the box by the rope'],
+    [F('fBG'),'the friction force on the box by the ground']];
+  function unitQ(){
+    var r=R();
+    if(r<0.45){
+      var k=ri(0,UNITS.length-1),u=UNITS[k];
+      var gnote=u[1]==='N/kg'?' ('+MPSS+' is for an acceleration, like '+I('a')+'<sub>g</sub>.)':u[1]===MPSS?' (N/kg is for the gravitational field strength '+I('g')+'.)':'';
+      return mcq('What is the unit of <b>'+u[0]+'</b>?',u[1],shuffle(UNIT_POOL),u[0].charAt(0).toUpperCase()+u[0].slice(1)+' is measured in '+u[1]+'.'+gnote);
+    }
+    if(r<0.55){
+      return pick([
+        function(){return mcq('1 N is the same as…','1 kg·'+MPSS,['1 kg·m/s','1 kg/s','1 N/kg','1 m/s'],'Σ'+I('F')+' = '+I('ma')+', so a newton is a kilogram times a '+MPSS+'.');},
+        function(){return mcq('Near Earth '+I('g')+' = 10 N/kg. An object with only gravity acting on it has an acceleration '+I('a')+'<sub>g</sub> of…','10 '+MPSS+' down',['10 N/kg down','10 m/s down','10 N down','0'],I('g')+' is the gravitational field strength, in N/kg. The acceleration it causes is '+I('a')+'<sub>g</sub> = '+F('g')+'/'+I('m')+' = '+I('g')+' = 10 '+MPSS+' down, in '+MPSS+'.');}])();
+    }
+    var j=ri(0,SYMS.length-1),s=SYMS[j],others=shuffle(SYMS.filter(function(x,i){return i!==j;}));
+    return R()<0.6?mcq('What does '+s[0]+' mean?',s[1],others.map(function(x){return x[1];}),s[0]+' means '+s[1]+'.')
+      :mcq('Which symbol means <b>'+s[1]+'</b>?',s[0],others.map(function(x){return x[0];}),s[0]+' means '+s[1]+'.');
+  }
+
+  /* ---------- 3. Mental math: numbers only ---------- */
+  var MATH=[
+    function(){var a=ri(3,12),b=ri(3,12),p=a*b,x=nums(p,[p+a,p-a,p+b,p-b,(a+1)*(b+1)]);return [a+' × '+b,x];},
+    function(){var a=ri(2,9)*10,b=ri(2,9),p=a*b,x=nums(p,[p*10,p/10,p+a,p-a,p+10]);return [a+' × '+b,x];},
+    function(){var b=ri(3,12),q=ri(3,12),p=b*q,x=nums(q,[q+1,q-1,b,q+2,p-b]);return [p+' ÷ '+b,x];},
+    function(){var a=ri(4,15),p=a*a,x=nums(p,[2*a,p+a,p-a,(a+1)*(a+1),(a-1)*(a-1)]);return [a+'²',x];},
+    function(){var a=ri(4,15),x=nums(a,[a+1,a-1,a*a/2,2*a,a+2]);return ['√'+(a*a),x];},
+    function(){var a=-ri(2,20),b=ri(2,20),s=a+b,x=nums(s,[-s,b-a,a-b,-(b-a),s+1,s-1]);return ['('+n(a)+') + '+b,x];},
+    function(){var a=ri(2,15),b=ri(2,15),s=-a-b,x=nums(s,[a+b,b-a,a-b,s+1,s-1]);return [n(-a)+' − '+b,x];},
+    function(){var a=ri(2,12),b=ri(2,9),p=-a*b,x=nums(p,[-p,p+a,p-b,-a-b,a+b]);return ['('+n(-a)+') × '+b,x];},
+    function(){var b=ri(2,9),q=ri(2,9),p=b*q,x=nums(q,[-q,q+1,-q-1,b]);return ['('+n(-p)+') ÷ ('+n(-b)+')',x];},
+    function(){var c=pick([[0.5,ri(3,20)*2],[2.5,ri(1,8)*4],[0.2,ri(2,10)*5],[1.5,ri(2,12)*2],[0.1,ri(11,99)]]),p=c[0]*c[1],x=nums(p,[p*10,p/10,p+c[0],p+1,p-1,c[1]/c[0]]);return [n(c[0])+' × '+c[1],x];},
+    function(){var f=pick([[1,2],[1,4],[3,4],[1,3],[2,3],[1,5],[2,5],[3,5]]),k=ri(2,12)*f[1],v=k*f[0]/f[1],x=nums(v,[k/f[1],k*f[1]/f[0],v+f[0],v+1,v-1,v*2,k-v]);
+      return [f[0]+'/'+f[1]+' of '+k,x];},
+    function(){var a=pick([3.2,0.06,4.5,7,0.8,12.5,0.35]),p=pick([10,100,1000]),up=R()<0.6,v=up?a*p:a/p,x=nums(v,[up?a/p:a*p,v*10,v/10,a]);return [n(a)+(up?' × ':' ÷ ')+p,x];},
+    function(){var a=ri(2,30),dbl=R()<0.5,v=dbl?a*2:a/2,x=nums(v,[dbl?a/2:a*2,v+1,v-1,a,v+0.5]);return [(dbl?'Double ':'Half of ')+a,x];}];
+  function math(){var m=pick(MATH)(),x=m[1];return mcq(m[0]+' = ?',x.right,x.wrong,m[0]+' = '+x.right+'.',{big:true});}
+
+  /* ---------- 4. One Step Algebra: one relationship, solve for one quantity in one step ---------- */
+  function given(pairs){return pairs.map(function(p){return p[0]+' = '+p[1];}).join(', ');}
+  var ALG=[
+    function(){   // ΣF = ma
+      var m=pick([2,4,5,8,10,20]),a=pick([2,3,4,5,6]),Fn=m*a,w=ri(0,2);
+      if(w===0) return ['Σ'+I('F')+' = '+I('ma'),given([[I('m'),m+' kg'],[I('a'),a+' '+MPSS]]),'Σ'+I('F'),nums(Fn,[m+a,m/a,a/m,Fn*10]),'N'];
+      if(w===1) return ['Σ'+I('F')+' = '+I('ma'),given([['Σ'+I('F'),Fn+' N'],[I('m'),m+' kg']]),I('a'),nums(a,[Fn*m,m/Fn,Fn-m,a*2]),MPSS];
+      return ['Σ'+I('F')+' = '+I('ma'),given([['Σ'+I('F'),Fn+' N'],[I('a'),a+' '+MPSS]]),I('m'),nums(m,[Fn*a,a/Fn,Fn-a,m*2]),'kg'];
+    },
+    function(){   // Fg = mg
+      var m=pick([0.5,2,3,5,8,12,40,60]),Fg=m*10;
+      return R()<0.5?[F('g')+' = '+I('mg'),given([[I('m'),n(m)+' kg'],[I('g'),'10 N/kg']]),F('g'),nums(Fg,[m/10,m+10,Fg*10,m]),'N']
+        :[F('g')+' = '+I('mg'),given([[F('g'),n(Fg)+' N'],[I('g'),'10 N/kg']]),I('m'),nums(m,[Fg*10,Fg-10,m*10,Fg]),'kg'];
+    },
+    function(){   // from rest: v = aΔt
+      var a=pick([2,3,4,5,10]),t=pick([2,3,4,5,6]),v=a*t,w=ri(0,2),e=I('v')+'<sub>f</sub> = '+I('a')+'Δ'+I('t')+' (from rest)';
+      if(w===0) return [e,given([[I('a'),a+' '+MPSS],['Δ'+I('t'),t+' s']]),I('v')+'<sub>f</sub>',nums(v,[a+t,a/t,t/a,v*2]),'m/s'];
+      if(w===1) return [e,given([[I('v')+'<sub>f</sub>',v+' m/s'],['Δ'+I('t'),t+' s']]),I('a'),nums(a,[v*t,t/v,v-t,a*2]),MPSS];
+      return [e,given([[I('v')+'<sub>f</sub>',v+' m/s'],[I('a'),a+' '+MPSS]]),'Δ'+I('t'),nums(t,[v*a,a/v,v-a,t*2]),'s'];
+    },
+    function(){   // CVPM: Δx = vΔt
+      var v=pick([2,3,4,5,8,12,15]),t=pick([2,3,4,5,10]),x=v*t,w=ri(0,2),e='Δ'+I('x')+' = '+I('v')+'Δ'+I('t')+' (constant velocity)';
+      if(w===0) return [e,given([[I('v'),v+' m/s'],['Δ'+I('t'),t+' s']]),'Δ'+I('x'),nums(x,[v+t,v/t,t/v,x*2]),'m'];
+      if(w===1) return [e,given([['Δ'+I('x'),x+' m'],['Δ'+I('t'),t+' s']]),I('v'),nums(v,[x*t,t/x,x-t,v*2]),'m/s'];
+      return [e,given([['Δ'+I('x'),x+' m'],[I('v'),v+' m/s']]),'Δ'+I('t'),nums(t,[x*v,v/x,x-v,t*2]),'s'];
+    },
+    function(){   // f = μN
+      var mu=pick([0.1,0.2,0.25,0.4,0.5]),N=pick([20,40,60,80,100,200]),f=mu*N;
+      return R()<0.5?[F('f')+' = μ'+F('N'),given([['μ',n(mu)+' N/N'],[F('N'),N+' N']]),F('f'),nums(f,[N/mu,mu+N,f*10,N-f]),'N']
+        :[F('f')+' = μ'+F('N'),given([[F('f'),n(f)+' N'],[F('N'),N+' N']]),'μ',nums(mu,[N/f,f*N,N-f,mu*2]),'N/N'];
+    },
+    function(){   // straight up: time to the top, Δt = vi / g
+      var t=pick([1,2,3,4,5]),vi=10*t;
+      return [I('v')+'<sub>f</sub> = '+I('v')+'<sub>i</sub> − '+I('a')+'<sub>g</sub>Δ'+I('t')+' (thrown straight up; '+I('v')+'<sub>f</sub> = 0 at the top)',given([[I('v')+'<sub>i</sub>',vi+' m/s'],[I('a')+'<sub>g</sub>','10 '+MPSS]]),'Δ'+I('t')+' to the top',nums(t,[vi*10,t*2,vi-10,t+1]),'s'];
+    }];
+  function alg(){
+    // re-roll if a wrong method lands on the right answer (2 and 2: adding = multiplying)
+    var a,g=pick(ALG),tries=0;do{a=g();}while(a[3].wrong.length<4&&++tries<20);
+    var u=a[4],x=a[3],fmt=function(s){return s+' '+u;};
+    return mcq(a[0]+'<br>'+a[1]+'. What is '+a[2]+'?',fmt(x.right),x.wrong.map(fmt),'Rearrange '+a[0].split(' (')[0]+' and solve: '+a[2]+' = '+x.right+' '+u+'.',{big:true});
+  }
+
+  /* ---------- 5. Connections between representations ---------- */
+  // motions over t = 0…4 s: position fn, velocity fn, the words; motion maps sample them every 1 s
+  var MOT={
+    rest:{x:function(t){return 6;},v:function(){return 0;},w:'at rest'},
+    cvp:{x:function(t){return 4*t;},v:function(){return 4;},w:'moving in the + direction at a constant speed'},
+    cvn:{x:function(t){return 16-4*t;},v:function(){return -4;},w:'moving in the − direction at a constant speed'},
+    sup:{x:function(t){return t+t*t;},v:function(t){return 1+2*t;},w:'moving in the + direction and speeding up'},
+    sdp:{x:function(t){return 8*t-t*t;},v:function(t){return 8-2*t;},w:'moving in the + direction and slowing down'},
+    sun:{x:function(t){return 20-t-t*t;},v:function(t){return -1-2*t;},w:'moving in the − direction and speeding up'}};
+  var KEYS=Object.keys(MOT);
+  var LAB={x:'<tspan font-style="italic">x</tspan> (m)',v:'<tspan font-style="italic">v</tspan> (m/s)'};
+  var REPN={x:'position–time graph',v:'velocity–time graph',mm:'motion map'};
+  // one shared frame: graphs span every curve; motion maps span every dot and half-scale arrow (and 0)
+  function mmFrame(keys){var lo=0,hi=0;keys.forEach(function(k){for(var t=0;t<=4;t++){var x=MOT[k].x(t),e=x+MOT[k].v(t)/2;lo=Math.min(lo,x,e);hi=Math.max(hi,x,e);}});return [lo-1,hi+1];}
+  function frame(keys,q){if(q==='mm') return mmFrame(keys);var lo=0,hi=0;keys.forEach(function(k){for(var i=0;i<=40;i++){var y=MOT[k][q](i/10);lo=Math.min(lo,y);hi=Math.max(hi,y);}});var p=(hi-lo)*0.1||1;return [lo-p,hi+p];}
+  function draw(k,rep,fr,small){
+    if(rep==='mm'){var ts=[0,1,2,3,4];return D.map(ts.map(MOT[k].x),ts.map(MOT[k].v),{w:330,lo:fr[0],hi:fr[1]});}
+    var pts=[];for(var i=0;i<=40;i++) pts.push([i/10,MOT[k][rep](i/10)]);
+    return D.plot(pts,{tmax:4,ymin:fr[0],ymax:fr[1],ylab:LAB[rep],w:small?190:240});
+  }
+  var FACTS=[
+    ['The slope of a position–time graph gives the…','velocity',['acceleration','displacement','position','force']],
+    ['The slope of a velocity–time graph gives the…','acceleration',['velocity','displacement','position','net force']],
+    ['The area under a velocity–time graph gives the…','displacement',['acceleration','velocity','time','net force']],
+    ['The acceleration and the velocity point the same way. The object is…','speeding up',['slowing down','at rest','moving at a constant velocity','moving in a circle']],
+    ['The acceleration and the velocity point opposite ways. The object is…','slowing down',['speeding up','at rest','moving at a constant velocity','moving in a circle']],
+    ['The forces on an object balance (Σ'+I('F')+' = 0). Its velocity is…','constant (or zero)',['increasing','decreasing','changing direction']],
+    ['Σ'+I('F')+' always points toward a center, at right angles to the velocity. The object…','moves in a circle at a constant speed',['speeds up in a straight line','slows down in a straight line','moves at a constant velocity','is at rest']],
+    ['A projectile’s horizontal motion is modeled by…','CVPM',['UAPM','UbFPM','CnFPM']],
+    ['A projectile’s vertical motion is modeled by…','UAPM',['CVPM','BFPM','CnFPM']],
+    ['Σ'+I('F')+' points the same way as the acceleration. This is true…','always',['only when speeding up','only when at rest','never']]];
+  function rep(){
+    var r=R();
+    if(r<0.3){var f=pick(FACTS);return mcq(f[0],f[1],shuffle(f[2]),f[0].replace('…',' ')+'<b>'+f[1]+'</b>.');}
+    var k=pick(KEYS),rp=pick(['x','v','mm']),others=shuffle(KEYS.filter(function(j){return j!==k;})).slice(0,3);
+    if(r<0.7){   // a picture -> words
+      return mcq('This '+REPN[rp]+' shows an object that is…',MOT[k].w,others.map(function(j){return MOT[j].w;}),'It is '+MOT[k].w+'.',
+        {pic:draw(k,rp,frame([k],rp))});
+    }
+    // words -> a picture (choices in one frame)
+    var keys=[k].concat(others),fr=frame(keys,rp);
+    var ch=keys.map(function(j){return draw(j,rp,fr,true);});
+    return mcq('Which '+REPN[rp]+' shows an object '+MOT[k].w+'?',ch[0],ch.slice(1),'The highlighted '+REPN[rp]+' shows an object '+MOT[k].w+'.',{pics:rp==='mm'?'one':'two'});
+  }
+
+  var CATS=[{c:'VOC',name:'Vocabulary',f:voc},{c:'UNIT',name:'Units & symbols',f:unitQ},{c:'MATH',name:'Mental math',f:math},
+            {c:'ALG',name:'One Step Algebra',f:alg},{c:'REP',name:'Connections',f:rep}];
+  var BY={};CATS.forEach(function(c){BY[c.c]=c;});
+  function make(cat,seed){
+    var c=BY[cat]||CATS[Math.floor(Math.random()*CATS.length)];
+    seed=seed||10000+Math.floor(Math.random()*90000);st=seed;
+    var q=c.f();q.cat=c.c;q.catName=c.name;q.seed=seed;q.id='RET-'+c.c+'-'+seed;return q;
+  }
+  function makeId(id){var m=/^RET-([A-Z]+)-(\d+)$/.exec(String(id).trim().toUpperCase());return m&&BY[m[1]]?make(m[1],+m[2]):null;}
+  window.SSR={cats:CATS.map(function(c){return {c:c.c,name:c.name};}),make:make,makeId:makeId};
+
+  /* ---------- preview panel (?retrieval): try the questions one at a time, one try each ---------- */
+  if(!/[?&]retrieval\b/.test(location.search)) return;
+  var $=function(id){return document.getElementById(id);},cat='',score=[0,0];
+  var w=document.createElement('div');w.className='rp-wrap';w.innerHTML='<div class="rp-card" id="rpCard"></div>';document.body.appendChild(w);
+  function show(q){
+    var cls=q.pics==='two'?'q-choices':'q-choices one';
+    $('rpCard').innerHTML='<div class="rp-head"><b>Retrieval practice</b><select id="rpCat"><option value="">All five, mixed</option>'+
+        CATS.map(function(c){return '<option value="'+c.c+'"'+(c.c===cat?' selected':'')+'>'+c.name+'</option>';}).join('')+'</select>'+
+        '<span class="rp-score">'+score[0]+' / '+score[1]+'</span><button class="btn ghost" id="rpClose">Close</button></div>'+
+      '<div class="rp-tag">'+q.catName+'</div><p class="rp-prompt'+(q.big?' big':'')+'">'+q.prompt+'</p>'+(q.pic||'')+
+      '<div class="'+cls+'">'+q.choices.map(function(c,i){return '<button class="q-choice rp-c" data-i="'+i+'"><span>'+'ABCD'[i]+'</span><div>'+c.html+'</div></button>';}).join('')+'</div>'+
+      '<div class="q-fb" id="rpFb"></div><div class="rp-foot"><span class="q-id" id="rpId" hidden>ID '+q.id+'</span><button class="btn" id="rpNext" hidden>Next</button></div>';
+    $('rpCat').onchange=function(){cat=this.value;show(make(cat));};
+    $('rpClose').onclick=function(){w.remove();};
+    document.querySelectorAll('.rp-c').forEach(function(b){b.onclick=function(){
+      var c=q.choices[+b.dataset.i];score[1]++;if(c.ok) score[0]++;
+      document.querySelectorAll('.rp-c').forEach(function(x,i){x.disabled=true;if(q.choices[i].ok) x.classList.add('right');});
+      if(!c.ok) b.classList.add('wrong');
+      $('rpFb').innerHTML=(c.ok?'<b class="ok">✓ Right.</b> ':'<b class="no">✗ Not quite.</b> ')+q.why;
+      document.querySelector('.rp-score').textContent=score[0]+' / '+score[1];
+      $('rpId').hidden=false;$('rpNext').hidden=false;$('rpNext').focus();
+    };});
+    $('rpNext').onclick=function(){show(make(cat));};
+  }
+  show(make(cat));
 })();
 </script>
 
@@ -1902,6 +2238,73 @@ body:not(.mode-board) .board{display:none}
   var KEEP_TRAILS=3,lastUsed='',MM_DT=0.5,EASE=0.6,ramp=null,armAt=0,lastMM=null;   // MM_DT: motion-map time step on the field (s); EASE: quick spin-up to real time before the release (s); armAt: the angle the cow will be let go at   // how many of your trails stay on the field
   var tanks,turnNo,phase,shooter,proj,boom,cpu,shotMode='aim',vSet=18,marker=-45*DEG,last='–',over=null,trails=[[],[]];
   var mode=null,matchId=0,bag=[],stats;
+  /* Multiplayer (final-review version, step 1 of multiplayer-plan.md): 2–4 tanks on one field, taking turns.
+     ?mp=local&n=4 is hot-seat on one device (everyone answers on the same screen; answers are not logged to anyone's
+     progress). The field comes from a seed (mp.seed) and every random draw in a match goes through rng(), so the same
+     seed and the same shots give the same field: the base for rooms across devices (step 2). Scoring (Richard, 12/4):
+     most points after TURNS rounds; questions score as in solo play, hits score by accuracy on any other tank, a
+     knockout is +KO.win for the shooter (Richard 12/4: nothing taken from the tank knocked out, KO.lost = 0). A knocked-out tank is a
+     wreck until its next turn (it never loses that turn), then comes back at full health on its own pad, with a shield
+     until its following turn. Each turn has TURN_SEC s for the question and the shot; past that the shot is lost. */
+  var MPQ=(location.search.match(/[?&]mp=(local|room)\b/)||[])[1],mp=null,mpSetup=null,mpApplying=false,rng=Math.random,turnId=0;
+  var MP_N=Math.max(2,Math.min(4,+((location.search.match(/[?&]n=(\d)/)||[])[1]||4)));
+  var MP_PADS={2:[10,90],3:[10,50,90],4:[10,37,63,90]},MP_COL=['#2f62e0','#d9472b','#22955d','#8e4cc9'],MP_NAMES=['Blue','Red','Green','Purple'];
+  /* A hit on another tank (Richard, 12/4): points = accuracy × (1 + H / HIGH), to one decimal. Accuracy is 10 on the
+     middle of the tank, falling evenly to 3 at 2.25 m from it (the solo bands, made smooth); H is the arc's peak height
+     above the release point, uy² / 2g, so a lob 20 m high doubles the points. H counts up to HIGH_CAP = 15 m (×1.75 at
+     most; Richard 12/4, after the balance review: at 30 m every hit was inflated and in Aim a lob cost no accuracy),
+     so accuracy matters more than height. A hit tank is knocked back KNOCK m from the blast (within its zone), so the
+     same shot doesn't land twice on a tank that doesn't move. */
+  var HIGH=20,HIGH_CAP=15,KNOCK=3;
+  function accPts(d){return 3+7*Math.max(0,1-d/2.25);}
+  function r1p(x){return Math.round(x*10)/10;}
+  var KO={win:10,lost:0},TURN_SEC=180,MP_SEED=+((location.search.match(/[?&]seed=(\d+)/)||[])[1]||0);   // ?seed= fixes the field (tests; rooms will share one)
+  /* Rooms (step 2 of multiplayer-plan.md). A room is a log: {code, seed, host, players:[{pid,name}], started, n,
+     events:[...]}. Every device replays the same match from the seed and the events, so only a few numbers cross
+     the network per turn. An event is {i (turn index), k:'shot'|'skip', slot, x, dir, phi, v, q (question result)};
+     the room keeps the first event for each turn index and refuses the rest. MPNET is the transport: here
+     localStorage plus a BroadcastChannel, so tabs on one computer can play a match (no server); step 3 puts the
+     same calls on the Apps Script web app. */
+  // the clock stops while a player reads the worked solution (up to PAUSE_MAX), so others wait that long and 30 s more
+  // before they skip a silent player's turn (the player may have closed the laptop)
+  var PAUSE_MAX=60000,MP_GRACE=PAUSE_MAX+30000;
+  function mpLeft(){return mp.deadline+(mp.pauseAt?Math.min(Date.now()-mp.pauseAt,PAUSE_MAX):0)-Date.now();}
+  var MPNET=(function(){
+    var bc=null;try{bc=new BroadcastChannel('ssmp');}catch(e){}
+    var subs={};
+    function key(c){return 'ssmp.room.'+c;}
+    function get(c){try{return JSON.parse(localStorage.getItem(key(c))||'null');}catch(e){return null;}}
+    function put(r){try{localStorage.setItem(key(r.code),JSON.stringify(r));}catch(e){}if(bc) bc.postMessage(r.code);tell(r.code);}
+    function tell(c){var r=get(c);(subs[c]||[]).forEach(function(f){f(r);});}
+    if(bc) bc.onmessage=function(e){tell(e.data);};
+    window.addEventListener('storage',function(e){if(e.key&&e.key.indexOf('ssmp.room.')===0) tell(e.key.slice(10));});
+    function later(cb,v){setTimeout(function(){cb(v);},20);}   // calls answer later, as a server would
+    var A='BCDFGHJKLMNPQRSTVWXZ';
+    return {
+      create:function(pid,name,cb){var c;do{c='';for(var i=0;i<4;i++) c+=A[Math.floor(Math.random()*A.length)];}while(get(c));
+        var r={code:c,seed:10000+Math.floor(Math.random()*90000),host:pid,players:[{pid:pid,name:name}],started:false,n:0,events:[],t:Date.now()};
+        put(r);later(cb,{ok:true,room:r});},
+      join:function(c,pid,name,cb){var r=get(c);
+        if(!r) return later(cb,{ok:false,msg:'No room with that code.'});
+        if(!r.players.some(function(p){return p.pid===pid;})){
+          if(r.started) return later(cb,{ok:false,msg:'That match has already started.'});
+          if(r.players.length>=4) return later(cb,{ok:false,msg:'That room is full (4 players).'});
+          r.players.push({pid:pid,name:name});put(r);}
+        later(cb,{ok:true,room:r});},
+      leave:function(c,pid){var r=get(c);if(!r||r.started) return;r.players=r.players.filter(function(p){return p.pid!==pid;});
+        if(!r.players.length){try{localStorage.removeItem(key(c));}catch(e){}return;}if(r.host===pid) r.host=r.players[0].pid;put(r);},
+      start:function(c,pid,cb){var r=get(c);if(!r||r.host!==pid||r.players.length<2) return later(cb,{ok:false});
+        r.started=true;r.n=r.players.length;put(r);later(cb,{ok:true,room:r});},
+      post:function(c,ev,cb){var r=get(c);if(!r||ev.i!==r.events.length) return later(cb||function(){},{ok:false,room:r});
+        r.events.push(ev);put(r);later(cb||function(){},{ok:true});},
+      watch:function(c,f){(subs[c]=subs[c]||[]).push(f);return function(){subs[c]=(subs[c]||[]).filter(function(g){return g!==f;});};},
+      get:get
+    };
+  })();
+  function mpPid(){var k='ssmp.pid',v;try{v=sessionStorage.getItem(k);if(!v){v='p'+Math.random().toString(36).slice(2,10);sessionStorage.setItem(k,v);}}catch(e){v='p'+Math.random().toString(36).slice(2,10);}return v;}
+  function mulberry(a){return function(){a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+  function human(i){return mp?(mp.room?i===mp.me:true):i===0;}   // whose shot is played by a person on this device (in a room: only my tank)
+  function shooterTank(){return tanks[mp?shooter:0];} // the tank the controls drive
   /* Fair fights (final-review version). The computer's aiming error still shrinks as the match goes on, but how fast
      depends on your answers: after each of its shots its skill cpuK grows by CPU_STEP[tries] (first try 0.3, second
      try 0.8, wrong twice 1.3, where the old game grew 1 per shot no matter what), and a first-try answer also shakes
@@ -1926,6 +2329,8 @@ body:not(.mode-board) .board{display:none}
   /* Scoring (Play): model choice right +1, question right first try +3, second try +1, each hit on the computer +5, win +10.
      How you fire comes from the question: first try = Aim, second try = Timing (8x), wrong twice = Fast timing (4x). */
   var PTS={model:1,first:3,second:1,win:10,doll:5};
+  // multiplayer questions (Richard 12/4): first try 5 and second try 2 with the model right, so answers are about half the score
+  var MPPTS={model:1,first:4,second:1};
   /* A hit on the computer scores by accuracy: how far from the middle of its tank (left or right) the cow lands.
      Cows come down from above, so this is the horizontal distance; a cow on the middle of the roof is a bullseye.
      Any hit still does one health dot of damage. */
@@ -1946,7 +2351,7 @@ body:not(.mode-board) .board{display:none}
   var FUEL=10,DRIVE_V=4,YOU_X=[3,38],CPU_X=[62,97],driveDir=0;
   function settle(t){t.y=Math.max(th(t.x-1.2),th(t.x),th(t.x+1.2));}
   var TNAMES=window.SSQ.types;
-  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,hitPts:0,win:0,streak:0,previews:0,byType:b,shots:[]};}
+  function newStats(){var b={};Object.keys(TNAMES).forEach(function(k){b[k]={n:0,first:0,second:0};});return {score:0,n:0,model:0,first:0,second:0,hits:0,dolls:0,hitPts:0,win:0,streak:0,previews:0,kos:0,kod:0,byType:b,shots:[]};}
   // questions come from a shuffled bag of the six models, so a match covers every model before any repeats;
   // the skill within a model is random
   function nextType(){
@@ -1955,14 +2360,15 @@ body:not(.mode-board) .board{display:none}
     return list[Math.floor(Math.random()*list.length)];
   }
   function record(st,r){
-    st.n++;if(r.model){st.model++;st.score+=PTS.model;}
-    if(r.tries===1){st.first++;st.score+=PTS.first;} else if(r.tries===2){st.second++;st.score+=PTS.second;}
+    var P=mp?MPPTS:PTS;
+    st.n++;if(r.model){st.model++;st.score+=P.model;}
+    if(r.tries===1){st.first++;st.score+=P.first;} else if(r.tries===2){st.second++;st.score+=P.second;}
     (st.ids=st.ids||[]).push(r.id);
     var b=st.byType[r.type];b.n++;if(r.tries===1)b.first++;else if(r.tries===2)b.second++;
   }
   var col={};
 
-  function rand(a,b){return a+Math.random()*(b-a);}
+  function rand(a,b){return a+rng()*(b-a);}
   function gauss(){var u=1-Math.random(),v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
   function th(x){
     if(x<=0) return terr[0]; if(x>=WW) return terr[NX-1];
@@ -1978,15 +2384,23 @@ body:not(.mode-board) .board{display:none}
   function startRamp(t,target){ramp={w:0,full:0,target:target};}
   function rampRate(){var s0=slowNow();return ramp.w>=EASE?1:Math.exp(-Math.log(s0)*(1-ramp.w/EASE));}
   function curSlow(){return ramp?1/rampRate():slowNow();}
-  function slowNow(){return shooter===0&&shotMode==='fast'?FAST_SLOW:SLOW;}
+  function slowNow(){return human(shooter)&&shotMode==='fast'?FAST_SLOW:SLOW;}
   function norm(a){a=a%(2*Math.PI);if(a>Math.PI)a-=2*Math.PI;if(a<=-Math.PI)a+=2*Math.PI;return a;}
 
   /* ---------- terrain and tanks ---------- */
   function makeTerrain(){
     var a1=rand(1,3),p1=rand(0,6.3),a2=rand(0.4,1.4),p2=rand(0,6.3);
-    var hx=rand(42,58),hh=rand(4,16),hw=rand(6,12);
-    var f=function(x){return 6+a1*Math.sin(x/17+p1)+a2*Math.sin(x/7+p2)+hh*Math.exp(-Math.pow((x-hx)/hw,2));};
-    var pads=[{x:10,y:f(10)},{x:rand(80,92)}];pads[1].y=f(pads[1].x);
+    var hx=rand(42,58),hh=rand(4,16),hw=rand(6,12),f,pads;
+    if(mp){   // a hill between each pair of neighbouring pads, so every tank has something to lob over
+      var px0=MP_PADS[mp.n],hills=[];
+      // steep, narrow hills (Richard: steeper is more interesting), so lobs pay off
+      for(var j=0;j+1<px0.length;j++) hills.push({x:(px0[j]+px0[j+1])/2+rand(-2.5,2.5),h:mp.n>2?rand(8,15):rand(12,22),w:mp.n>2?rand(3.2,4.8):rand(5,8)});
+      f=function(x){var y=6+a1*Math.sin(x/17+p1)+a2*Math.sin(x/7+p2);hills.forEach(function(q){y+=q.h*Math.exp(-Math.pow((x-q.x)/q.w,2));});return y;};
+      pads=px0.map(function(x){return {x:x,y:f(x)};});
+    } else {
+      f=function(x){return 6+a1*Math.sin(x/17+p1)+a2*Math.sin(x/7+p2)+hh*Math.exp(-Math.pow((x-hx)/hw,2));};
+      pads=[{x:10,y:f(10)},{x:rand(80,92)}];pads[1].y=f(pads[1].x);
+    }
     for(var i=0;i<NX;i++){
       var x=i*DX,y=f(x);
       pads.forEach(function(p){
@@ -1999,14 +2413,27 @@ body:not(.mode-board) .board{display:none}
   }
   function newMatch(){
     ramp=null;cpuK=0;lastTries=2;matchLevel=LEVELS[level]?level:'rookie';
+    if(mpSetup){mp={n:mpSetup.n,seed:mpSetup.seed,deadline:0,room:mpSetup.code,me:mpSetup.me,names:mpSetup.names,ti:-1,events:[],skipSent:-1};rng=mulberry(mp.seed);}
+    else if(MPQ==='local'){mp={n:MP_N,seed:MP_SEED||10000+Math.floor(Math.random()*90000),deadline:0,ti:-1};rng=mulberry(mp.seed);} else {mp=null;rng=Math.random;}
     var pads=makeTerrain();
+    if(mp){
+      var mid=WW/2;
+      tanks=pads.map(function(p,i){var lo=i?(pads[i-1].x+p.x)/2+4:3,hi=i<pads.length-1?(p.x+pads[i+1].x)/2-4:WW-3;
+        return {name:mp.names?mp.names[i]:MP_NAMES[i],color:MP_COL[i],pad:p.x,x:p.x,y:p.y,dir:p.x<mid?1:-1,hp:MAXHP,phi:-90*DEG,shots:0,
+          zone:[Math.max(3,Math.min(lo,p.x-3)),Math.min(WW-3,Math.max(hi,p.x+3))],stats:newStats(),out:false,outRound:0,shield:false};});
+      trails=tanks.map(function(){return [];});
+    } else {
     tanks=[
       {name:'You',x:pads[0].x,y:pads[0].y,dir:1,hp:MAXHP,phi:-90*DEG,shots:0},
       {name:'Computer',x:pads[1].x,y:pads[1].y,dir:-1,hp:MAXHP,phi:-90*DEG,shots:0}
     ];
-    trails=[[],[]];over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;
-    stats=newStats();stats.level=matchLevel;bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
-    startPlayer();
+    trails=[[],[]];
+    }
+    over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;
+    stats=mp?tanks[0].stats:newStats();stats.level=matchLevel;bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
+    $('flip').hidden=!mp;$('lvlWrap').hidden=!!mp;
+    // who goes first comes from the seed (the same on every device in a room), not always Blue
+    if(mp){mp.first=Math.floor(mulberry(mp.seed+7)()*mp.n);shooter=mp.first;turnNo=1;mpTurn();} else startPlayer();
   }
   function pivot(t){return {x:t.x,y:t.y+TH+POST};}
   function stonePos(t){var p=pivot(t);return {x:p.x+R*Math.cos(t.phi),y:p.y+R*Math.sin(t.phi)};}
@@ -2018,7 +2445,7 @@ body:not(.mode-board) .board{display:none}
   function tankAt(x,y,t,owner){
     for(var i=0;i<tanks.length;i++){
       var k=tanks[i];
-      if(i===owner&&t<0.08) continue;
+      if((i===owner&&t<0.08)||k.out) continue;
       if(Math.abs(x-k.x)<=TW/2+0.3&&y>=k.y-0.2&&y<=k.y+TH+DOME+0.3) return i;
     }
     return -1;
@@ -2041,9 +2468,9 @@ body:not(.mode-board) .board{display:none}
 
   function maybeDoll(force){
     if(!force&&(doll||dollsShown>=DOLL_MAX||turnNo<2)) return false;
-    if(!force&&!(Math.random()<0.35||(dollsShown===0&&turnNo>=5))) return false;
-    var x;do{x=rand(25,75);}while(Math.abs(x-tanks[0].x)<8||Math.abs(x-tanks[1].x)<8);
-    doll={x:x,shots:2,fly:null};dollsShown++;
+    if(!force&&!(rng()<0.35||(dollsShown===0&&turnNo>=5))) return false;
+    var x,n=0;do{x=rand(25,75);}while(tanks.some(function(k){return Math.abs(x-k.x)<(mp&&mp.n>2?5:8);})&&++n<200);
+    doll={x:x,shots:mp?2*mp.n:2,fly:null};dollsShown++;
     return true;
   }
 
@@ -2082,8 +2509,9 @@ body:not(.mode-board) .board{display:none}
   function fire(){
     if(over){newMatch();return;}
     if(mode!=='play') return;
-    if(shooter!==0||phase!=='aim') return;
-    phase='armed';armAt=shotMode==='aim'?marker:tanks[0].phi;startRamp(tanks[0],armAt);
+    if(!human(shooter)||phase!=='aim') return;
+    var ft=shooterTank();phase='armed';armAt=shotMode==='aim'?marker:ft.phi;startRamp(ft,armAt);
+    if(mp&&shotMode==='aim') ft.marker=marker;
     say(shotMode==='aim'?'Speeding up to real time, then letting go at your release point…':'Got it! Speeding up to real time, then letting go where you pressed Release…');
     sync();
   }
@@ -2092,7 +2520,10 @@ body:not(.mode-board) .board{display:none}
     var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
     proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]],v:v,ang:Math.atan2(u.y,u.x*t.dir)/DEG,pv:pivot(t),phi0:t.phi,x0:p.x,y0:p.y,ux:u.x,uy:u.y};
     ramp=null;t.shots++;phase='flight';
-    say(owner===0?'Released! Now it is a projectile.':'The computer let its cow fly!');
+    // in a room, my shot goes to everyone: where my tank is, which way it faces, the release angle and the speed
+    if(mp&&mp.room&&owner===mp.me&&!mpApplying&&mp.myQ){record(t.stats,mp.myQ);t.stats.score=r1p(t.stats.score);}
+    if(mp&&mp.room&&owner===mp.me&&!mpApplying) MPNET.post(mp.room,{i:mp.ti,k:'shot',slot:owner,x:t.x,dir:t.dir,phi:t.phi,v:v,q:mp.myQ},function(r){if(!r.ok) say('This shot did not reach the room (the turn had already been skipped).');});
+    say(mp?t.name+' let go! Now it is a projectile.':owner===0?'Released! Now it is a projectile.':'The computer let its cow fly!');
     sync();
   }
   // the stone passed angle target between phi0 and phi1 (moving in direction dir)?
@@ -2160,7 +2591,7 @@ body:not(.mode-board) .board{display:none}
   function crater(cx,cy,r){
     for(var i=0;i<NX;i++){
       var x=i*DX,d=Math.abs(x-cx);
-      if(d>=r||Math.abs(x-tanks[0].x)<3||Math.abs(x-tanks[1].x)<3) continue;
+      if(d>=r||tanks.some(function(k){return Math.abs(x-k.x)<3;})) continue;
       var b=cy-Math.sqrt(r*r-d*d);
       if(terr[i]>b) terr[i]=Math.max(0.5,b);
     }
@@ -2273,20 +2704,277 @@ body:not(.mode-board) .board{display:none}
     say(shake?'Your first-try answer rattled the computer: its aim is shakier this shot.':'The computer is winding up…');sync();
   }
 
+  /* ---------- multiplayer turns (mp) ---------- */
+  function mpTurn(){
+    var t=tanks[shooter],id=++turnId;
+    if(mode!=='play'){phase='idle';sync();return;}
+    var back=false;
+    if(t.out){   // knocked out in an earlier round: back on its own pad at full health, shielded until its next turn
+      t.out=false;t.hp=MAXHP;t.x=t.pad;t.shield=true;back=true;settle(t);
+    } else t.shield=false;
+    mp.ti++;mp.myQ=null;mp.pauseAt=null;
+    stats=t.stats;phase='question';ramp=null;t.phi=-90*DEG;t.fuel=FUEL;driveDir=0;preview=false;
+    // the red R: where this tank had it last turn, or else low on the side it throws toward (-45° facing right,
+    // mirrored to -135° facing left), where the cow is moving up and forward; a tank spinning clockwise would
+    // otherwise start with the R where its cow moves down into its own tank
+    marker=t.marker!==undefined?t.marker:t.dir>0?-45*DEG:-135*DEG;
+    mp.deadline=Date.now()+TURN_SEC*1000;
+    var newDoll=shooter===mp.first&&maybeDoll();
+    say(t.name+'’s turn (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' '+t.name+' is back, with a shield until its next turn.':'')+
+      (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':''));
+    sync();
+    if(mp.room&&shooter!==mp.me){   // someone else's turn: wait for their shot to arrive from the room
+      phase='wait';rdDock(true);say(t.name+'’s turn (round '+turnNo+' of '+TURNS+').'+(back?' '+t.name+' is back, with a shield until its next turn.':'')+
+        (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':''));sync();mpPump();return;}
+    if(mp.room) rdDock(false);
+    if(mp.room) say('Your turn, '+t.name+' (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' You are back, with a shield.':''));
+    if(TEST){shotMode=testFire==='preview'?'aim':testFire;preview=testFire==='preview';phase='aim';
+      say('Test mode: '+t.name+'’s shot, round '+turnNo+' of '+TURNS+'.'+(back?' Back with a shield.':''));sync();return;}
+    setTimeout(function(){
+      if(id!==turnId||mode!=='play'||phase!=='question') return;
+      // credited the moment it's answered, so a time-up while reading the solution still counts the question
+      window.SSQ.onAnswer=function(r){
+        if(id!==turnId) return;
+        mp.myQ={model:r.model,tries:r.tries,type:r.type,id:r.id};mp.pauseAt=Date.now();
+        // in a room the question's points count when the shot goes to the room, so every device adds them together
+        if(!mp.room){record(stats,r);stats.score=r1p(stats.score);}   // tenths from hits: keep the sum clean. Hot-seat: not logged to anyone's progress (several people share this device)
+      };
+      window.SSQ.open(nextType(),function(r){
+        if(id!==turnId) return;
+        // reading time is over: the clock runs again with what was left when it was answered
+        if(mp.pauseAt){mp.deadline+=Math.min(Date.now()-mp.pauseAt,PAUSE_MAX);mp.pauseAt=null;}
+        shotMode=r.tries===1?'aim':r.tries===2?'time':'fast';
+        stats.streak=r.tries===1?stats.streak+1:0;
+        preview=stats.streak>=STREAK;if(preview){stats.streak=0;stats.previews++;}
+        phase='aim';
+        say(t.name+': '+(preview?STREAK+' in a row, so this shot shows its path. Drag the red R, then Fire.'
+          :r.tries===1?'right on the first try, so you aim. Drag the red R, set the speed, then Fire.'
+          :r.tries===2?'right on the second try, so time your release.':'wrong twice: fast timing.')+' ⇄ Face turns your tank around.');
+        sync();
+      });
+    },500);
+  }
+  function mpTimeUp(remote){
+    var t=tanks[shooter];turnId++;window.SSQ.onAnswer=null;if(!mp.pauseAt) $('qwrap').hidden=true;mp.pauseAt=null;driveDir=0;
+    if(mp.room&&!remote){MPNET.post(mp.room,{i:mp.ti,k:'skip',slot:shooter,q:mp.myQ});if(mp.myQ){record(t.stats,mp.myQ);t.stats.score=r1p(t.stats.score);}}
+    t.stats.shots.push({v:0,ang:0,res:'Time ran out'});
+    last='Time ran out for '+t.name+'.';lastUsed='';
+    say('Time is up for '+t.name+': that shot is lost.');boom={x:0,y:-99,t:-0.5};phase='boom';sync();   // an unseen boom: the turn passes in 1.5 s
+  }
+  // the room's event for this turn, if it has come: replay it exactly as the player's own device did
+  function mpPump(){
+    if(!mp||!mp.room) return;
+    var ev=mp.events[mp.ti];if(!ev) return;
+    // my own turn, skipped by the others after its time ran out (my device may have slept): give it up here too
+    if(shooter===mp.me&&ev.k==='skip'&&ev.late&&(phase==='question'||phase==='aim'||phase==='armed')){ramp=null;mpTimeUp(true);return;}
+    if(phase!=='wait') return;
+    var t=tanks[ev.slot];
+    if(ev.q){record(t.stats,ev.q);t.stats.score=r1p(t.stats.score);}
+    if(ev.k==='skip'){mpTimeUp(true);return;}
+    t.x=ev.x;t.dir=ev.dir;settle(t);t.phi=ev.phi;
+    mpApplying=true;release(t,ev.v);mpApplying=false;
+    if(!$('rdDock').hidden) rdDock('watch');
+  }
+  function mpRoomChanged(r){
+    if(!r) return;
+    if(mp&&mp.room===r.code){mp.events=r.events;mpPump();return;}
+    mpLobbyShow(r);
+  }
+  /* ---------- quick review while you wait (Richard, 12/4) ----------
+     In a room, while another player answers and shoots, you get retrieval questions (window.SSR: vocabulary, units
+     and symbols, mental math, One Step Algebra, connections between representations) at your own pace. One try each,
+     the reason after every answer, and a tally. Nothing here rewards speed or being first, and it doesn't touch the
+     score: it is practice, and the bank/shop ideas in multiplayer-plan.md are for later. Not saved anywhere. */
+  var rd={q:null,done:false,n:0,right:0,min:false,watch:false};
+  // show: true (someone else's turn), false (gone), or 'watch' (a shot is flying: shrink so everyone sees it land)
+  function rdDock(show){
+    var d=$('rdDock');
+    if(!show||!window.SSR||!mp||!mp.room){d.hidden=true;return;}
+    if(!rd.q) rd.q=window.SSR.make();
+    rd.watch=show==='watch';
+    d.hidden=false;rdRender();
+  }
+  function rdRender(){
+    var d=$('rdDock'),q=rd.q,small=rd.min||rd.watch;d.classList.toggle('min',small);
+    if(small){d.innerHTML='<button class="btn ghost" id="rdOpen">Quick review ▸ '+rd.right+' / '+rd.n+'</button>';$('rdOpen').onclick=function(){rd.min=false;rd.watch=false;rdRender();};return;}
+    d.innerHTML='<div class="rp-head"><b>Quick review</b><span class="rp-score">'+rd.right+' / '+rd.n+'</span><button class="btn ghost" id="rdHide" aria-label="Hide the quick review">Hide</button></div>'+
+      '<div class="rp-tag">'+q.catName+'</div><p class="rp-prompt'+(q.big?' big':'')+'">'+q.prompt+'</p>'+(q.pic||'')+
+      '<div class="'+(q.pics==='two'?'q-choices':'q-choices one')+'">'+q.choices.map(function(c,i){return '<button class="q-choice rp-c" data-i="'+i+'"><span>'+'ABCD'[i]+'</span><div>'+c.html+'</div></button>';}).join('')+'</div>'+
+      '<div class="q-fb" id="rdFb"></div><div class="rp-foot"><span class="q-id" id="rdId" hidden>ID '+q.id+'</span><button class="btn" id="rdNext" hidden>Next</button></div>';
+    $('rdHide').onclick=function(){rd.min=true;rdRender();};
+    $('rdNext').onclick=function(){rd.q=window.SSR.make();rd.done=false;rdRender();var b=d.querySelector('.rp-c');if(b) b.focus();};
+    d.querySelectorAll('.rp-c').forEach(function(b){b.onclick=function(){
+      if(rd.done) return;rd.done=true;var c=q.choices[+b.dataset.i];rd.n++;if(c.ok) rd.right++;
+      d.querySelectorAll('.rp-c').forEach(function(x,i){x.disabled=true;if(q.choices[i].ok) x.classList.add('right');});
+      if(!c.ok) b.classList.add('wrong');
+      $('rdFb').innerHTML=(c.ok?'<b class="ok">✓ Right.</b> ':'<b class="no">✗ Not quite.</b> ')+q.why;
+      d.querySelector('.rp-score').textContent=rd.right+' / '+rd.n;$('rdId').hidden=false;$('rdNext').hidden=false;$('rdNext').focus();
+    };});
+    if(rd.done){   // came back to an answered question (it stays until Next)
+      d.querySelectorAll('.rp-c').forEach(function(x,i){x.disabled=true;if(q.choices[i].ok) x.classList.add('right');});
+      $('rdFb').textContent='';$('rdId').hidden=false;$('rdNext').hidden=false;
+    }
+  }
+  /* ---------- the lobby: a name, then New room or Join with a code; the host starts the match ---------- */
+  var lobby={code:null,unwatch:null};
+  function mpName(){var p=SSLB.on()&&SSLB.player(),k='ssmp.name',v;try{v=sessionStorage.getItem(k);}catch(e){}return v||(p?p.name:'');}
+  function mpLobby(msg){
+    mode=null;$('menu').hidden=true;$('qwrap').hidden=true;
+    if(lobby.code){var r=MPNET.get(lobby.code);if(r){mpLobbyShow(r);return;}lobby.code=null;}
+    $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">2 to 4 players, each on their own device. One makes a room and reads out its code; the others join with it. (Test version: tabs on this computer.)</div>'+
+      '<label class="label" for="mpName">Your name</label><input id="mpName" maxlength="16" autocomplete="off" value="'+esc(mpName())+'">'+
+      '<div class="row"><button class="btn" id="mpNew">New room</button></div>'+
+      '<label class="label" for="mpCode">Or join a room</label><div class="row"><input id="mpCode" maxlength="4" autocomplete="off" placeholder="Code" style="text-transform:uppercase;width:7em"><button class="btn ghost" id="mpJoin">Join</button></div>'+
+      '<div class="hint" id="mpMsg">'+(msg||'')+'</div><div class="row"><button class="btn ghost" id="mpBack">Back to the menu</button></div>';
+    $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Multiplayer');
+    function nm(){var v=$('mpName').value.trim().slice(0,16);if(!v){$('mpMsg').textContent='Type your name first.';$('mpName').focus();return null;}try{sessionStorage.setItem('ssmp.name',v);}catch(e){}return v;}
+    $('mpNew').onclick=function(){var n=nm();if(!n) return;MPNET.create(mpPid(),n,function(res){mpEnter(res.room);});};
+    $('mpJoin').onclick=function(){var n=nm();if(!n) return;var c=$('mpCode').value.trim().toUpperCase();
+      MPNET.join(c,mpPid(),n,function(res){if(!res.ok){$('mpMsg').textContent=res.msg;return;}mpEnter(res.room);});};
+    $('mpCode').onkeydown=function(e){if(e.key==='Enter') $('mpJoin').click();};
+    $('mpBack').onclick=function(){$('endwrap').hidden=true;showMenu();};
+    (mpName()?$('mpCode'):$('mpName')).focus();
+  }
+  function mpEnter(r){
+    if(lobby.unwatch) lobby.unwatch();
+    lobby.code=r.code;lobby.unwatch=MPNET.watch(r.code,mpRoomChanged);
+    mpLobbyShow(r);
+  }
+  function mpLobbyShow(r){
+    var pid=mpPid(),me=r.players.map(function(p){return p.pid;}).indexOf(pid);
+    if(me<0){lobby.code=null;mpLobby('You are not in room '+r.code+'.');return;}
+    if(r.started){mpBegin(r,me);return;}
+    var host=r.host===pid,hn=(r.players.filter(function(p){return p.pid===r.host;})[0]||{}).name;
+    $('endcard').innerHTML='<h2>Room <span style="letter-spacing:.15em">'+r.code+'</span></h2><div class="hint">Others join with this code.</div>'+
+      '<table class="shots">'+r.players.map(function(p,i){return '<tr><td><b style="color:'+MP_COL[i]+'">■ '+esc(p.name)+'</b>'+(p.pid===pid?' (you)':'')+(p.pid===r.host?' · host':'')+'</td></tr>';}).join('')+'</table>'+
+      '<div class="row">'+(host?'<button class="btn" id="mpStart"'+(r.players.length<2?' disabled':'')+'>Start with '+r.players.length+' player'+(r.players.length===1?'':'s')+'</button>':'<span class="hint">Waiting for '+esc(hn||'the host')+' to start…</span>')+
+      '<button class="btn ghost" id="mpLeave">Leave</button></div>'+(host&&r.players.length<2?'<div class="hint">Waiting for at least one more player.</div>':'');
+    $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Room '+r.code);
+    if($('mpStart')) $('mpStart').onclick=function(){MPNET.start(r.code,pid,function(){});};
+    $('mpLeave').onclick=function(){MPNET.leave(r.code,pid);if(lobby.unwatch) lobby.unwatch();lobby.code=null;mpLobby();};
+  }
+  function mpBegin(r,me){
+    if(mp&&mp.room===r.code) return;
+    mpSetup={n:r.n,seed:r.seed,code:r.code,me:me,names:r.players.slice(0,r.n).map(function(p){return p.name;})};
+    $('endwrap').hidden=true;$('menu').hidden=true;mode='play';fit();newMatch();
+    mp.events=r.events;mpPump();
+  }
+  function mpExplode(r){
+    var owner=proj.owner,me=tanks[owner],st=me.stats,hit=[],msgs=[],res='';
+    var shot=proj.v?{v:proj.v,ang:proj.ang}:null,Hpk=proj.uy>0?proj.uy*proj.uy/(2*G):0,hf=1+Math.min(Hpk,HIGH_CAP)/HIGH;
+    if(proj.ux!==undefined){proj.trail.mm={x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:owner};lastMM=proj.trail.mm;}
+    trails[owner]=[{pts:proj.trail,n:me.shots}];
+    proj=null;
+    if(!r.out){
+      tanks.forEach(function(k,i){
+        if(k.out) return;
+        if(r.tank===i||Math.hypot(r.x-k.x,r.y-(k.y+0.9))<=BLAST){
+          if(k.shield){msgs.push(k.name+'’s shield blocked it.');return;}
+          k.hp=Math.max(0,k.hp-1);hit.push(i);}
+      });
+      if(r.tank===undefined) crater(r.x,r.y,1.8);
+      boom={x:r.x,y:r.y,t:0};
+    } else boom={x:Math.max(0,Math.min(WW,r.x)),y:-99,t:0};
+    hit.forEach(function(i){
+      var k=tanks[i];
+      if(i!==owner){
+        var dc=Math.abs(r.x-k.x),band=hitPoints(dc),ac=r1p(accPts(dc)),pts=r1p(ac*hf);
+        st.hits++;st.hitPts=r1p(st.hitPts+pts);st.score=r1p(st.score+pts);
+        pops.push({x:r.x,y:r.y+1,text:'+'+pts,big:pts>=15,t:0,c:me.color});
+        msgs.push(band[2]+' '+me.name+' hit '+k.name+', '+dc.toFixed(1)+' m from the middle, on an arc '+Math.round(Hpk)+' m high'+(Hpk>HIGH_CAP?' (counts as '+HIGH_CAP+' m)':'')+': '+ac+' × '+hf.toFixed(2)+' = +'+pts+'.');
+        res=(res?res+'; ':'')+'Hit '+k.name+' (+'+pts+')';
+      } else {msgs.push(me.name+' hit its own tank!');res=(res?res+'; ':'')+'Hit own tank';}
+      if(k.hp<=0){
+        k.out=true;k.outRound=turnNo;k.stats.kod++;if(KO.lost) k.stats.score=Math.max(0,r1p(k.stats.score-KO.lost));
+        if(i!==owner){st.score=r1p(st.score+KO.win);st.kos++;pops.push({x:k.x,y:k.y+4,text:'KO +'+KO.win,big:true,t:0,c:me.color});}
+        msgs.push(k.name+' is knocked out'+(KO.lost?' (−'+KO.lost+')':'')+'. It comes back on its own pad at the start of its next turn.');
+      }
+    });
+    // knocked back from the blast (not a knocked-out tank: it goes home), within its own zone; the same on every device
+    hit.forEach(function(i){var k=tanks[i];if(k.out) return;
+      var away=Math.sign(k.x-r.x)||(k.x<WW/2?-1:1),nx=Math.max(k.zone[0],Math.min(k.zone[1],k.x+away*KNOCK));
+      var d=Math.abs(nx-k.x);if(d>0.3){k.x=nx;settle(k);msgs.push(k.name+' is knocked back '+d.toFixed(1)+' m.');}});
+    if(!hit.length){
+      if(r.out){msgs.push(me.name+(r.x<0?' threw it off the left edge.':r.x>WW?' threw it off the right edge.':' missed.'));res=r.x<0?'Off the left edge':r.x>WW?'Off the right edge':'Missed';}
+      else{   // the nearest tank in front: how far short or long
+        var near=null;tanks.forEach(function(k,i){if(i===owner||k.out) return;var d=Math.abs(r.x-k.x);if(!near||d<near.d) near={k:k,d:d};});
+        if(near){var dd=(r.x-near.k.x)*Math.sign(near.k.x-me.x||1);msgs.push(me.name+' missed '+near.k.name+': '+Math.abs(dd).toFixed(1)+' m '+(dd<0?'short':'long')+'.');
+          res='Missed '+near.k.name+', '+Math.abs(dd).toFixed(1)+' m '+(dd<0?'short':'long');}
+        else {msgs.push(me.name+' missed.');res='Missed';}
+      }
+    }
+    var dollHit=doll&&!doll.fly&&!r.out&&(r.doll||Math.hypot(r.x-doll.x,r.y-(th(doll.x)+1.5))<2.2);
+    if(dollHit){
+      var away=doll.x>=r.x?1:-1;
+      doll.fly={t:0,x:doll.x,y:th(doll.x),vx:away*rand(5,8),vy:rand(13,17),rot:0,spin:away*rand(8,12)};
+      st.dolls++;st.score=r1p(st.score+PTS.doll);pops.push({x:doll.x,y:th(doll.x)+DOLL_H+1,text:'+'+PTS.doll,t:0,c:me.color});
+      msgs.unshift('Bonk! '+me.name+' hit the Einstein doll: +'+PTS.doll+'.');res='Einstein doll (+'+PTS.doll+')'+(res?'; '+res:'');
+    }
+    var used=shot?me.name+' used v = '+shot.v.toFixed(1)+' m/s, launched '+angWords(shot.ang)+'.':'';
+    if(shot) st.shots.push({v:shot.v,ang:shot.ang,res:res});
+    last=msgs.join(' ');lastUsed=used;
+    say(used?last+' '+used:last);phase='boom';sync();
+  }
+  function mpEndShot(){
+    boom=null;
+    if(doll&&!doll.fly&&--doll.shots<=0) doll=null;
+    // next tank in turn order. A knocked-out tank never loses its turn: it comes back at the start of it (mpTurn), so
+    // a knockout costs the same whoever goes first (it used to cost a turn only if the tank hadn't shot yet that round)
+    shooter=(shooter+1)%mp.n;
+    if(shooter===mp.first) turnNo++;
+    if(turnNo>TURNS){mpFinish();return;}
+    mpTurn();
+  }
+  // the turn's clock, above the question card too (the canvas HUD is hidden under it)
+  function mpClock(){
+    var c=$('mpClock'),show=mp&&!over&&human(shooter)&&(phase==='question'||phase==='aim'||phase==='armed');
+    if(!show){if(!c.hidden) c.hidden=true;return;}
+    var left=Math.max(0,Math.ceil(mpLeft()/1000)),txt=(mp.room?'Your turn':tanks[shooter].name+'’s turn')+' · '+(mp.pauseAt&&phase==='question'?'clock paused while you read':Math.floor(left/60)+':'+('0'+left%60).slice(-2)+' left');
+    if(c.textContent!==txt) c.textContent=txt;c.classList.toggle('low',left<=30&&!mp.pauseAt);c.hidden=false;
+  }
+  function mpRank(){
+    return tanks.map(function(t,i){return {t:t,i:i};}).sort(function(a,b){return b.t.stats.score-a.t.stats.score||b.t.stats.hits-a.t.stats.hits||a.i-b.i;});
+  }
+  function mpFinish(){
+    rdDock(false);turnNo=TURNS;var rk=mpRank(),top=rk.filter(function(x){return x.t.stats.score===rk[0].t.stats.score;});
+    over=top.length>1?'A tie: '+top.map(function(x){return x.t.name;}).join(' and ')+'!':rk[0].t.name+' wins!';
+    phase='over';say(over);sync();
+    setTimeout(function(){if(phase==='over'&&mp) mpShowEnd();},900);
+  }
+  function mpShowEnd(){
+    var rk=mpRank();
+    $('endcard').innerHTML='<h2>'+over+'</h2><div>'+TURNS+' rounds · '+mp.n+' tanks</div>'+
+      '<table class="shots"><tr><th></th><th>Tank</th><th>Points</th><th>Hits</th><th>KOs</th><th>First try</th><th>Knocked out</th></tr>'+
+      rk.map(function(x){var st=x.t.stats,place=1+rk.filter(function(y){return y.t.stats.score>st.score;}).length;return '<tr><td>'+place+'</td><td><b style="color:'+x.t.color+'">■ '+esc(x.t.name)+(mp.room&&x.i===mp.me?' (you)':'')+'</b></td><td><b>'+st.score+'</b></td><td>'+st.hits+'</td><td>'+st.kos+'</td><td>'+st.first+' of '+st.n+'</td><td>'+st.kod+'</td></tr>';}).join('')+'</table>'+
+      '<div class="row">'+(mp.room?'<button class="btn" id="endAgain">New room</button>':'<button class="btn" id="endAgain">Play again</button>')+'<button class="btn ghost" id="endMenu">Change mode</button></div>'+
+      '<details><summary>Every shot</summary>'+rk.map(function(x){return '<div class="label">'+esc(x.t.name)+'</div><table class="shots"><tr><th>#</th><th>Speed</th><th>Launch angle</th><th>Result</th></tr>'+
+        x.t.stats.shots.map(function(q,i){return '<tr><td>'+(i+1)+'</td><td>'+(q.v?q.v.toFixed(1)+' m/s':'–')+'</td><td>'+(q.v?Math.round(q.ang)+'°':'–')+'</td><td>'+q.res+'</td></tr>';}).join('')+'</table>';}).join('')+
+      (mp.room&&rd.n?'<div class="hint">Your quick review while you waited: '+rd.right+' of '+rd.n+' right.</div>':'')+
+      '<div class="hint">A hit scores accuracy × (1 + H / '+HIGH+' m): accuracy 10 on the middle of the tank down to 3 at 2.25 m away; H = the arc’s height above the release point, counted up to '+HIGH_CAP+' m. A hit tank is knocked back '+KNOCK+' m. A knockout: +'+KO.win+'. Questions: '+(MPPTS.model+MPPTS.first)+' for right on the first try, '+(MPPTS.model+MPPTS.second)+' on the second (with the right model).</div>'+
+      '<div class="hint">Field seed '+mp.seed+(mp.room?', room '+mp.room+'.':'. Hot-seat practice: these answers are not saved to anyone’s progress.')+'</div></details>';
+    $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Match over');$('endAgain').focus();
+    $('endAgain').onclick=function(){$('endwrap').hidden=true;if(mp.room){mpLeaveRoom();mpLobby();} else newMatch();};
+    $('endMenu').onclick=function(){$('endwrap').hidden=true;if(mp.room) mpLeaveRoom();showMenu();};
+  }
+  function mpLeaveRoom(){rdDock(false);rd={q:null,done:false,n:0,right:0,min:false};if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSetup=null;mp=null;}
+
   /* ---------- update ---------- */
   function update(dt){
     if(mode!=='play') return;
-    var me=tanks[0],cp=tanks[1];
-    if(driveDir&&shooter===0&&phase==='aim'&&me.fuel>0){
-      var dx=Math.min(DRIVE_V*dt,me.fuel),nx=Math.max(YOU_X[0],Math.min(YOU_X[1],me.x+driveDir*dx));
+    var me=shooterTank(),cp=tanks[1],zone=mp?me.zone:YOU_X;
+    if(driveDir&&human(shooter)&&phase==='aim'&&me.fuel>0){
+      var dx=Math.min(DRIVE_V*dt,me.fuel),nx=Math.max(zone[0],Math.min(zone[1],me.x+driveDir*dx));
       me.fuel-=Math.abs(nx-me.x);me.x=nx;sync();
     }
-    if(cp.goal!==undefined){var s2=Math.sign(cp.goal-cp.x),st=DRIVE_V*dt;if(Math.abs(cp.goal-cp.x)<=st){cp.x=cp.goal;delete cp.goal;}else cp.x+=s2*st;}
-    settle(me);settle(cp);
+    if(!mp&&cp.goal!==undefined){var s2=Math.sign(cp.goal-cp.x),st=DRIVE_V*dt;if(Math.abs(cp.goal-cp.x)<=st){cp.x=cp.goal;delete cp.goal;}else cp.x+=s2*st;}
+    tanks.forEach(settle);
+    if(mp&&!over&&(phase==='question'||phase==='aim')&&mpLeft()<0) mpTimeUp();
+    mpClock();
+    if(mp&&mp.room&&!over&&phase==='wait'&&Date.now()>mp.deadline+MP_GRACE&&mp.skipSent!==mp.ti){mp.skipSent=mp.ti;MPNET.post(mp.room,{i:mp.ti,k:'skip',slot:shooter,late:true});}
     pops.forEach(function(q){q.t+=dt;});pops=pops.filter(function(q){return q.t<1.8;});
     if(doll&&doll.fly){var f=doll.fly;f.t+=dt;f.vy-=G*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.rot+=f.spin*dt;if(f.t>3) doll=null;}
     if(phase==='aim'||phase==='armed'||phase==='cpu'){
-      var t=tanks[shooter],v=shooter===0?vSet:cpu.v,phi0=t.phi;
+      var t=tanks[shooter],v=human(shooter)?vSet:cpu.v,phi0=t.phi;
       if(phase==='cpu'){cpu.wait-=dt;if(cpu.wait<=0&&!ramp) startRamp(t,cpu.phi);}
       var dphi=v/R*dt/curSlow(),phi1=phi0+t.dir*dphi;
       if(ramp){
@@ -2297,12 +2985,12 @@ body:not(.mode-board) .board{display:none}
       }
       t.phi=norm(phi1);
     } else if(phase==='flight'){
-      var n=Math.ceil(dt/0.002),h=dt/n;
-      for(var i=0;i<n;i++){var r=step(proj,h);if(r){proj.trail.push([r.x,r.y]);explode(r);return;}}
+      proj.acc=(proj.acc||0)+dt;
+      while(proj.acc>=0.002){proj.acc-=0.002;var r=step(proj,0.002);if(r){proj.trail.push([r.x,r.y]);(mp?mpExplode:explode)(r);return;}}
       proj.trail.push([proj.x,proj.y]);
       proj.rot=(proj.rot||0)+dt*5*(proj.vx<0?-1:1);   // the cow tumbles as it flies
     } else if(phase==='boom'){
-      boom.t+=dt;if(boom.t>1&&tanks[1].goal===undefined) endShot();   // wait for the computer to finish driving
+      boom.t+=dt;if(boom.t>1&&(mp||tanks[1].goal===undefined)) (mp?mpEndShot:endShot)();   // wait for the computer to finish driving
     }
   }
 
@@ -2334,11 +3022,11 @@ body:not(.mode-board) .board{display:none}
     drawGround();
     tanks.forEach(drawTank);
     if(doll) drawDoll();
-    if(preview&&shooter===0&&(phase==='aim'||phase==='armed')) drawPreview();
+    if(preview&&human(shooter)&&(phase==='aim'||phase==='armed')) drawPreview();
     if(proj) drawStone(proj.x,proj.y);
     if(boom) drawBoom();
     pops.forEach(function(q){ctx.save();ctx.globalAlpha=Math.max(0,1-q.t/1.8);
-      text(q.text,px(q.x),py(q.y)-q.t*40,q.big?30:22,col.accent,'center',true);ctx.restore();});
+      text(q.text,px(q.x),py(q.y)-q.t*40,q.big?30:22,q.c||col.accent,'center',true);ctx.restore();});
     drawCam();
     drawHud();
     if(over) drawOver();
@@ -2356,9 +3044,12 @@ body:not(.mode-board) .board{display:none}
     ctx.save();ctx.setLineDash([2,6]);ctx.lineWidth=2;
     function line(tr,c,a){if(!tr||tr.length<2) return;ctx.globalAlpha=a;ctx.strokeStyle=c;ctx.beginPath();
       tr.forEach(function(p,k){if(k)ctx.lineTo(px(p[0]),py(p[1]));else ctx.moveTo(px(p[0]),py(p[1]));});ctx.stroke();}
-    var mine=trails[0],flying=proj&&proj.owner===0;
+    if(mp){
+      tanks.forEach(function(k,i){var tr=proj&&proj.owner===i?proj.trail:trails[i][0]&&trails[i][0].pts;line(tr,k.color,proj&&proj.owner===i?0.9:0.35);});
+    }
+    var mine=mp?[]:trails[0],flying=!mp&&proj&&proj.owner===0;
     mine.forEach(function(h,k){var age=mine.length-1-k+(flying?1:0);line(h.pts,col.accent,[0.45,0.28,0.16,0.1][Math.min(age,3)]);});
-    line(proj&&proj.owner===1?proj.trail:trails[1],col.cpu,proj&&proj.owner===1?0.9:0.35);
+    if(!mp) line(proj&&proj.owner===1?proj.trail:trails[1],col.cpu,proj&&proj.owner===1?0.9:0.35);
     if(flying) line(proj.trail,col.accent,0.9);
     // motion map: faint cows every MM_DT s along the shot in the air, or else along the last shot
     var mm=proj&&proj.ux!==undefined?{x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:proj.owner}:lastMM;
@@ -2445,7 +3136,11 @@ body:not(.mode-board) .board{display:none}
     cow(X,Y,6.5,proj?proj.rot:0,proj&&proj.vx<0);
   }
   function drawTank(t,i){
-    var c=i===0?col.accent:col.cpu,X=px(t.x),Y=py(t.y),w=TW*S,h=TH*S;
+    var c=mp?t.color:i===0?col.accent:col.cpu,X=px(t.x),Y=py(t.y),w=TW*S,h=TH*S;
+    if(t.out){   // knocked out: a gray wreck until its next turn
+      ctx.save();ctx.globalAlpha=0.45;rrect(X-w/2,Y-h*0.6,w,h*0.6,h*0.22);ctx.fillStyle=col.muted;ctx.fill();ctx.restore();
+      text(t.name+': out',X,Y-h-8,12,col.muted,'center',true,col.floor);return;
+    }
     // treads
     rrect(X-w/2,Y-h*0.45,w,h*0.45,h*0.22);ctx.fillStyle=col.ink;ctx.globalAlpha=0.75;ctx.fill();ctx.globalAlpha=1;
     for(var k=0;k<5;k++){ctx.fillStyle=col.floor;ctx.beginPath();ctx.arc(X-w/2+w*(k+0.5)/5,Y-h*0.22,2.2,0,7);ctx.fill();}
@@ -2460,6 +3155,10 @@ body:not(.mode-board) .board{display:none}
     ctx.strokeStyle=col.muted;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(PX,PY);ctx.lineTo(px(s.x),py(s.y));ctx.stroke();
     ctx.fillStyle=col.ink;ctx.beginPath();ctx.arc(PX,PY,2.5,0,7);ctx.fill();
     if(holding) slingCow(px(s.x),py(s.y),5,t.phi,t.dir);
+    if(mp){
+      text((i===shooter&&!over?'▲ ':'')+t.name,X,Y+30,13,c,'center',true,col.floor);   // under the tank: the sling cam covers the sky at the left
+      if(t.shield){ctx.save();ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.setLineDash([4,4]);ctx.globalAlpha=0.8;ctx.beginPath();ctx.arc(X,Y-h*0.8,w*0.8,Math.PI,0);ctx.stroke();ctx.restore();}
+    }
     // health
     for(k=0;k<MAXHP;k++){
       var hx=X+(k-1)*14,hy=Y+10;
@@ -2480,8 +3179,8 @@ body:not(.mode-board) .board{display:none}
     ctx.save();
     rrect(b[0],b[1],b[2],b[3],10);ctx.globalAlpha=0.94;ctx.fillStyle=col.panel;ctx.fill();ctx.globalAlpha=1;
     ctx.strokeStyle=col.line;ctx.lineWidth=1.5;ctx.stroke();
-    text('Sling cam: '+(shooter===0?'your sling':'the computer'),b[0]+12,b[1]+16,13,col.ink,'left',true,col.panel);
-    var spd=shooter===0?vSet:cpu?cpu.v:vSet;
+    text('Sling cam: '+(mp?t.name+'’s sling':shooter===0?'your sling':'the computer'),b[0]+12,b[1]+16,13,mp?t.color:col.ink,'left',true,col.panel);
+    var spd=human(shooter)?vSet:cpu?cpu.v:vSet;
 
     text(proj&&proj.owner===shooter?'Flight in real time'
            :ramp?(ramp.w<EASE?'Speeding up to real time…':'Real time · 1 turn in '+(2*Math.PI*R/spd).toFixed(2)+' s')
@@ -2499,7 +3198,7 @@ body:not(.mode-board) .board{display:none}
     arrow(ex-tx*6,ey-ty*6,ex+tx*2,ey+ty*2,col.muted,2);
 
     var holding=phase==='aim'||phase==='armed'||phase==='cpu';
-    var playerAim=shooter===0&&shotMode==='aim'&&(phase==='aim'||phase==='armed');
+    var playerAim=human(shooter)&&shotMode==='aim'&&(phase==='aim'||phase==='armed');
     // rope and stone
     var sx=cx+r*Math.cos(t.phi),sy=cy-r*Math.sin(t.phi);
     if(!holding){sx=cx;sy=cy+r*0.45;}
@@ -2521,7 +3220,7 @@ body:not(.mode-board) .board{display:none}
     if(proj&&proj.pv&&proj.owner===shooter){
       var k=r/R,C=function(x,y){return [cx+(x-proj.pv.x)*k,cy-(y-proj.pv.y)*k];};
       ctx.save();rrect(b[0]+1,b[1]+1,b[2]-2,b[3]-2,10);ctx.clip();
-      ctx.setLineDash([3,5]);ctx.lineCap='round';ctx.strokeStyle=proj.owner===0?col.accent:col.cpu;ctx.lineWidth=2.5;ctx.globalAlpha=0.85;ctx.beginPath();
+      ctx.setLineDash([3,5]);ctx.lineCap='round';ctx.strokeStyle=mp?tanks[proj.owner].color:proj.owner===0?col.accent:col.cpu;ctx.lineWidth=2.5;ctx.globalAlpha=0.85;ctx.beginPath();
       proj.trail.concat([[proj.x,proj.y]]).forEach(function(q,i){var c=C(q[0],q[1]);if(i)ctx.lineTo(c[0],c[1]);else ctx.moveTo(c[0],c[1]);});
       ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
       var cp=C(proj.x,proj.y);cow(cp[0],cp[1],14,proj.rot||0,proj.vx<0);
@@ -2534,7 +3233,7 @@ body:not(.mode-board) .board{display:none}
     }
     // release point (Aim): a red circle with an R, drawn on top of the stone
     // Timing: after you press Release, a red ring where the cow will be let go (where it was when you pressed)
-    if(shooter===0&&phase==='armed'&&shotMode!=='aim'){
+    if(human(shooter)&&phase==='armed'&&shotMode!=='aim'){
       var ax=cx+r*Math.cos(armAt),ay=cy-r*Math.sin(armAt);
       ctx.strokeStyle=col.acc;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(ax,ay,9,0,7);ctx.stroke();
     }
@@ -2548,17 +3247,24 @@ body:not(.mode-board) .board{display:none}
   }
   // the streak reward: where the cow would go if released at the R with the current speed
   function drawPreview(){
-    var t=tanks[0],pv=pivot(t),x=pv.x+R*Math.cos(marker),y=pv.y+R*Math.sin(marker);
-    var p={x:x,y:y,vx:vSet*-Math.sin(marker),vy:vSet*Math.cos(marker),t:0,owner:0},r=null,pts=[[x,y]];
+    var t=shooterTank(),pv=pivot(t),x=pv.x+R*Math.cos(marker),y=pv.y+R*Math.sin(marker);
+    var p={x:x,y:y,vx:t.dir*vSet*-Math.sin(marker),vy:t.dir*vSet*Math.cos(marker),t:0,owner:tanks.indexOf(t)},r=null,pts=[[x,y]];
     for(var i=0;i<1400&&!r;i++){r=step(p,0.01);if(i%3===0) pts.push([p.x,p.y]);}
     if(r) pts.push([r.x,r.y]);
-    ctx.save();ctx.strokeStyle=col.accent;ctx.lineWidth=2.5;ctx.setLineDash([3,6]);ctx.lineCap='round';ctx.globalAlpha=0.85;
+    ctx.save();ctx.strokeStyle=mp?t.color:col.accent;ctx.lineWidth=2.5;ctx.setLineDash([3,6]);ctx.lineCap='round';ctx.globalAlpha=0.85;
     ctx.beginPath();pts.forEach(function(q,k){if(k)ctx.lineTo(px(q[0]),py(q[1]));else ctx.moveTo(px(q[0]),py(q[1]));});ctx.stroke();ctx.restore();
-    if(r&&!r.out){var X=px(r.x),Y=py(r.y);ctx.strokeStyle=col.accent;ctx.lineWidth=3;
+    if(r&&!r.out){var X=px(r.x),Y=py(r.y);ctx.strokeStyle=mp?t.color:col.accent;ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(X-7,Y-7);ctx.lineTo(X+7,Y+7);ctx.moveTo(X+7,Y-7);ctx.lineTo(X-7,Y+7);ctx.stroke();}
   }
   function drawHud(){
     var x=W-16,y=26;
+    if(mp){   // round, whose turn, the time left, and everyone's points
+      var t=tanks[shooter],left=Math.max(0,Math.ceil(mpLeft()/1000)),extra=phase==='wait'&&mpLeft()<0;
+      text('Round '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
+      if(!over) text((mp.room&&shooter===mp.me?'Your':t.name+'’s')+(phase==='question'||phase==='wait'?' turn':' shot')+(extra?' · finishing up':(phase==='question'||phase==='aim'||phase==='wait')?' · '+Math.floor(left/60)+':'+('0'+left%60).slice(-2):''),x,y+22,14,t.color,'right',true);
+      mpRank().forEach(function(q,j){text(q.t.name+' '+q.t.stats.score+(q.t.out?' (out)':''),x,y+46+j*20,14,q.t.color,'right',true,col.floor);});
+      return;
+    }
     text('Turn '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
     text(shooter===0?(phase==='question'?'Your question':'Your shot'):'Computer’s shot',x,y+22,14,shooter===0?col.accent:col.cpu,'right',true);
     if(stats){
@@ -2570,15 +3276,15 @@ body:not(.mode-board) .board{display:none}
     ctx.save();rrect(W/2-190,H/2-70,380,120,14);ctx.fillStyle=col.panel;ctx.globalAlpha=0.96;ctx.fill();ctx.globalAlpha=1;
     ctx.strokeStyle=col.accent;ctx.lineWidth=2;ctx.stroke();ctx.restore();
     text(over,W/2,H/2-30,30,col.ink,'center',true,col.panel);
-    text('You '+tanks[0].hp+' ♥  ·  Computer '+tanks[1].hp+' ♥',W/2,H/2+10,16,col.muted,'center',false,col.panel);
+    text(mp?mpRank().map(function(q){return q.t.name+' '+q.t.stats.score;}).join('  ·  '):'You '+tanks[0].hp+' ♥  ·  Computer '+tanks[1].hp+' ♥',W/2,H/2+10,16,col.muted,'center',false,col.panel);
   }
 
   /* ---------- UI ---------- */
   function say(s){$('caption').textContent=s;}
   function sync(){
-    var mine=shooter===0&&phase==='aim';
-    $('spd').disabled=!mine;
-    var fuel=tanks?Math.max(0,tanks[0].fuel||0):0;
+    var mine=human(shooter)&&phase==='aim';
+    $('spd').disabled=!mine;$('flip').disabled=!mine;
+    var fuel=tanks?Math.max(0,shooterTank().fuel||0):0;
     $('dL').disabled=$('dR').disabled=!mine||fuel<=0;
     $('fuelBar').style.width=(fuel/FUEL*100)+'%';
     $('fuelOut').textContent='fuel: '+fuel.toFixed(1)+' m';
@@ -2589,14 +3295,14 @@ body:not(.mode-board) .board{display:none}
     $('fire').disabled=!over&&!mine;
     $('scoreOut').textContent=stats?stats.score:0;
     $('scoreSub').textContent=stats&&stats.n?'score · '+stats.first+' of '+stats.n+' right first try':'score';
-    $('hint').textContent=over?'':shooter===0&&phase==='question'?'Answer the question to earn your shot.':!mine?'Wait for your turn.'
+    $('hint').textContent=over?'':human(shooter)&&phase==='question'?(mp?tanks[shooter].name+': answer the question to earn your shot.':'Answer the question to earn your shot.'):!mine?'Wait for your turn.'
       :shotMode==='aim'?'Drag the red R on the sling cam to where the cow should be let go.'
       :shotMode==='time'?'Press Release (or Space) at the moment you want to let go.'
       :'Fast timing: the sling cam is only 4× slow motion. Let go at the right moment!';
   }
   function canvasPt(e){var rc=cv.getBoundingClientRect();return {x:(e.clientX-rc.left)*W/rc.width,y:(e.clientY-rc.top)*H/rc.height};}
   function inCam(p){var b=CAM.box;return p.x>=b[0]&&p.x<=b[0]+b[2]&&p.y>=b[1]&&p.y<=b[1]+b[3];}
-  function canAim(){return shooter===0&&phase==='aim'&&shotMode==='aim';}
+  function canAim(){return human(shooter)&&phase==='aim'&&shotMode==='aim';}
   var dragging=false;
   function aimAt(p){marker=Math.atan2(-(p.y-CAM.y),p.x-CAM.x);sync();}
   cv.addEventListener('pointerdown',function(e){var p=canvasPt(e);if(canAim()&&inCam(p)){dragging=true;cv.setPointerCapture(e.pointerId);aimAt(p);}});
@@ -2610,6 +3316,8 @@ body:not(.mode-board) .board{display:none}
 
   $('spd').addEventListener('input',function(e){vSet=+e.target.value;sync();});
   $('fire').addEventListener('click',fire);
+  // multiplayer: tanks in the middle may need to throw either way
+  $('flip').addEventListener('click',function(){if(!mp||!human(shooter)||phase!=='aim') return;var t=tanks[shooter];t.dir=-t.dir;marker=norm(Math.PI-marker);t.marker=marker;sync();});
   $('newMatch').addEventListener('click',newMatch);
   $('level').value=level;
   $('level').addEventListener('change',function(e){level=e.target.value;try{localStorage.setItem('ssf.level',level);}catch(x){}
@@ -2618,10 +3326,11 @@ body:not(.mode-board) .board{display:none}
   function setUrl(q){   // keeps ?lb=mock while testing
     if(SSLB.mock) q=(q?q+'&':'?')+'lb=mock';
     if(TEST) q=(q?q+'&':'?')+'test';
+    if(MPQ&&/mode=play/.test(q)) q+='&mp='+MPQ+'&n='+MP_N;
     try{history.replaceState(null,'',location.pathname+q);}catch(e){}
   }   // not allowed from file:/data: previews
   function showMenu(){
-    mode=null;matchId++;$('qwrap').hidden=true;$('endwrap').hidden=true;$('signwrap').hidden=true;stopBoard();
+    mode=null;matchId++;$('qwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
     document.body.classList.remove('mode-practice');document.body.classList.remove('mode-board');document.body.classList.remove('mode-progress');practiceQueue=[];
     $('menu').hidden=false;setUrl('');
     var c=document.querySelector('.card');if(c) c.focus();
@@ -2634,7 +3343,7 @@ body:not(.mode-board) .board{display:none}
     if(m==='progress'){say('My progress');showProgress();return;}
     stopBoard();showWho();
     if(m==='board'){say('Leaderboard');openBoard();return;}
-    if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest&&!TEST) signIn(function(){newMatch();}); else newMatch();}
+    if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest&&!TEST&&!MPQ) signIn(function(){newMatch();}); else newMatch();}
     else{say('Practice: questions only. Every answer counts toward My progress.');pShow();if(!noAuto) practiceNext();}
   }
   var pType='any',pStats=newStats(),practiceQueue=[];
@@ -2704,7 +3413,7 @@ body:not(.mode-board) .board{display:none}
   function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function showWho(){
     var p=SSLB.on()&&SSLB.player();
-    $('who').hidden=!(p||guest)||mode!=='play'||TEST;
+    $('who').hidden=!(p||guest)||mode!=='play'||TEST||!!MPQ;   // hot-seat multiplayer: several people share the device
     $('who').innerHTML=p?'Playing as <b>'+esc(p.name)+'</b> · '+esc(p.cls)+'<button id="notMe">Not you?</button>'
       :'Playing without saving<button id="notMe">Sign in</button>';
     var b=$('notMe');if(b) b.onclick=function(){SSLB.setPlayer(null);guest=false;showWho();signIn(function(){newMatch();});};
@@ -2804,7 +3513,18 @@ body:not(.mode-board) .board{display:none}
   $('bShow').addEventListener('click',showBoard);
   $('bCode').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();showBoard();}});
   // test hook, only with ?lb=mock: SSDEBUG.end(true) ends the match now (true = you win)
-  if(SSLB.mock) window.SSDEBUG={end:function(win){if(win) tanks[1].hp=0;proj=null;boom=null;finish();},
+  if(SSLB.mock||TEST) window.SSDEBUG={
+    fireAt:function(v,deg){var t=tanks[shooter];$('qwrap').hidden=true;t.phi=phiFor(t.dir,deg*DEG);release(t,v);},   // shoot now at v m/s, deg above +x
+    mp:function(){return mp&&{seed:mp.seed,first:mp.first,shooter:shooter,round:turnNo,phase:phase,tanks:tanks.map(function(t){return {name:t.name,x:+t.x.toFixed(2),hp:t.hp,out:t.out,shield:t.shield,score:t.stats.score,dir:t.dir};})};},
+    mpTime:function(){if(mp) mp.deadline=Date.now()-1;},
+    mpGrace:function(){if(mp) mp.deadline=Date.now()-MP_GRACE-1;},   // as if this turn's player went silent long ago
+    room:function(){return mp&&mp.room?MPNET.get(mp.room):lobby.code?MPNET.get(lobby.code):null;},
+    tick:function(sec,h){h=h||0.02;for(var k=0;k<sec/h;k++) update(h);return phase;},   // run the game for sec s without the screen (tests)
+    aimFor:function(j){var t=tanks[shooter],k=tanks[j],best=null;   // a shot from the shooter that lands on tank j (for tests)
+      for(var a=5;a<=175;a+=1){var phi=phiFor(t.dir,a*DEG),p=pivot(t),x0=p.x+R*Math.cos(phi),y0=p.y+R*Math.sin(phi);
+        for(var v=6;v<=34;v+=0.25){var r=simulate(x0,y0,v*Math.cos(a*DEG),v*Math.sin(a*DEG),shooter);
+          var miss=r.tank===j?0:r.tank!==undefined||r.out?999:Math.hypot(r.x-k.x,r.y-k.y-0.9);if(!best||miss<best.miss) best={v:v,deg:a,miss:miss};}}
+      return best;},end:function(win){if(win) tanks[1].hp=0;proj=null;boom=null;finish();},
     doll:function(){doll=null;maybeDoll(true);return doll.x;},
     cpuX:function(){return tanks[1].x;},
     lap:function(){tanks[1].hp=0;proj=null;boom=null;phase='boom';endShot();},   // you win now; the questions left follow
@@ -2863,6 +3583,8 @@ body:not(.mode-board) .board{display:none}
   newMatch();fit();
   var wantQ=(location.search.match(/[?&]q=([\w-]+)/)||[])[1];
   if(wantQ&&window.SSQ.parseId(wantQ)){enterMode('practice',true);$('pId').value=wantQ;practiceId(wantQ);}
+  else if(MPQ==='room'){$('menu').hidden=true;fit();mpLobby();}
+  else if(MPQ) enterMode('play');
   else if(want==='play'||want==='practice'||want==='progress'||(want==='board'&&SSLB.on())) enterMode(want); else showMenu();
   requestAnimationFrame(loop);
 })();
