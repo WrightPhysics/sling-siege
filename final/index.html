@@ -2293,7 +2293,14 @@ body:not(.mode-board) .board{display:none}
      - server: the Apps Script web app (leaderboard.gs, actions mpnew … mpget; rooms live in its cache for 6 hours), polled
        every POLL_MS while watching, so each student plays on their own device. On localhost, ?mpnet=URL points it at a
        test server. */
-  var POLL_MS=2000,POLL_HIDDEN_MS=5000;
+  /* Backoff (Richard, 12/4): when the server fails or is slow (an answer takes over SLOW_MS), a device waits twice as
+     long before it asks again (2, 4, 8, then at most BACKOFF_MAX s), with a little random spread so a class of laptops
+     doesn't ask all at once, and goes back to POLL_MS after the first quick answer. A shot that can't be sent is retried
+     the same way. Nothing is lost while it waits: the room keeps every event, and a device that is behind replays them. */
+  var POLL_MS=2000,POLL_HIDDEN_MS=5000,SLOW_MS=3000,BACKOFF_MAX=15000;
+  function backoff(base,k){return Math.min(BACKOFF_MAX,base*Math.pow(2,k))*(0.85+0.3*Math.random());}
+  // a server error worth trying again (busy, a lock that timed out), not a refusal such as "That turn is not open."
+  function transient(res){return !res||(!res.ok&&!res.room&&/lock|timed out|too many|service|try again|server/i.test(res.error||''));}
   function localNet(){
     var bc=null;try{bc=new BroadcastChannel('ssmp');}catch(e){}
     var subs={};
@@ -2335,15 +2342,23 @@ body:not(.mode-board) .board{display:none}
     function msg(res){return res&&res.error==='Unknown action.'?'Rooms aren’t switched on yet (the game server needs its update). Play on one device for now.':(res&&res.error)||DOWN;}
     function tell(c){(subs[c]||[]).forEach(function(f){f(rooms[c]);});}
     function got(r){if(!r||!r.code) return;var old=rooms[r.code];if(old&&(old.ver||0)>=(r.ver||0)) return;rooms[r.code]=r;tell(r.code);}
+    var fails={};   // per room: how many failed or slow polls in a row
     function poll(c){
-      if(!(subs[c]||[]).length){delete polls[c];return;}
-      req({action:'mpget',code:c,ver:rooms[c]?rooms[c].ver:''}).then(function(res){if(res&&res.ok&&res.room) got(res.room);},function(){})
-        .then(function(){polls[c]=setTimeout(function(){poll(c);},document.hidden?POLL_HIDDEN_MS:POLL_MS);});
+      if(!(subs[c]||[]).length){delete polls[c];delete fails[c];return;}
+      var t0=Date.now();
+      req({action:'mpget',code:c,ver:rooms[c]?rooms[c].ver:''}).then(function(res){
+        if(res&&res.ok&&res.room) got(res.room);
+        fails[c]=res&&res.ok&&Date.now()-t0<SLOW_MS?0:(fails[c]||0)+1;
+      },function(){fails[c]=(fails[c]||0)+1;})
+        .then(function(){polls[c]=setTimeout(function(){poll(c);},backoff(document.hidden?POLL_HIDDEN_MS:POLL_MS,fails[c]||0));});
     }
     // a shot must reach the room: retry a few times if the network drops (the server takes the same event twice safely)
-    function send(params,cb,left){
-      req(params).then(function(res){if(res&&res.room) got(res.room);cb(res&&res.ok?{ok:true,room:res.room}:{ok:false,room:res&&res.room,msg:msg(res)});},
-        function(){if(left>0) setTimeout(function(){send(params,cb,left-1);},1500); else cb({ok:false,msg:DOWN});});
+    function send(params,cb,left,k){
+      k=k||0;
+      function again(res){if(left>0) setTimeout(function(){send(params,cb,left-1,k+1);},backoff(1500,k)); else cb({ok:false,msg:res?msg(res):DOWN});}
+      req(params).then(function(res){if(res&&res.room) got(res.room);
+          if(res&&res.ok) cb({ok:true,room:res.room}); else if(transient(res)) again(res); else cb({ok:false,room:res&&res.room,msg:msg(res)});},
+        function(){again(null);});
     }
     return {
       server:true,
@@ -2351,7 +2366,7 @@ body:not(.mode-board) .board{display:none}
       join:function(c,pid,name,cb){send({action:'mpjoin',code:c,pid:pid,name:name},cb,1);},
       leave:function(c,pid){req({action:'mpleave',code:c,pid:pid}).catch(function(){});delete rooms[c];},
       start:function(c,pid,rounds,cb){send({action:'mpstart',code:c,pid:pid,rounds:rounds},cb,2);},
-      post:function(c,ev,cb){send({action:'mppost',code:c,pid:mpPid(),ev:JSON.stringify(ev)},cb||function(){},3);},
+      post:function(c,ev,cb){send({action:'mppost',code:c,pid:mpPid(),ev:JSON.stringify(ev)},cb||function(){},5);},   // about 1.5+3+6+12+15 s of retries
       watch:function(c,f){(subs[c]=subs[c]||[]).push(f);if(!polls[c]) polls[c]=setTimeout(function(){poll(c);},POLL_MS);
         return function(){subs[c]=(subs[c]||[]).filter(function(g){return g!==f;});};},
       get:function(c){return rooms[c]||null;},
