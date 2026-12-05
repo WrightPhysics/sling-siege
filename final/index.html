@@ -1699,7 +1699,7 @@ body:not(.mode-board) .board{display:none}
       '<div class="q-head"><span class="q-tag" id="qTag" hidden>'+TNAMES[k.type]+'</span><b>'+(q.sc?q.sc.title:q.title)+'</b>'+
         '<span class="q-id" id="qIdTag" hidden title="Question ID: tell your teacher this if something looks wrong">ID '+q.id+'</span></div>'+
       '<div class="q-body"><div class="q-left">'+q.left+'</div><div class="q-right">'+
-        '<div class="q-step" id="qModel"><div class="label">Step 1 · '+(s1.prompt||'Which model?')+'</div>'+
+        '<div class="q-step" id="qModel"><div class="label">Step 1 · '+(s1.prompt||'Which model is the most useful to apply here?')+'</div>'+
           '<div class="q-models">'+fam.map(function(m){return '<button class="btn ghost" data-m="'+m+'"><b>'+MBTN[m][0]+'</b><span>'+MBTN[m][1]+'</span></button>';}).join('')+'</div>'+
           '<div class="q-fb" id="qModelFb"></div></div>'+
         '<div class="q-step" id="qMain" hidden><div class="label">Step 2</div><p class="q-prompt">'+q.prompt+'</p><div id="qAns"></div>'+
