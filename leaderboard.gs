@@ -22,6 +22,13 @@
  *   submitf  like submit, plus lvl and att (its answers) -> "Scores Final" and "Attempts"; returns the final board
  *   logf     cls, code, sid, att      -> Practice answers -> "Attempts"
  *   boardf   cls, code               -> skills mastered and best score per student, plus the class goal
+ * Multiplayer rooms (final/, `?mp=room`): a room lives only in the script cache for 6 hours (never in the Sheet):
+ *   mpnew    pid, name              -> a new room with a 4-letter code
+ *   mpjoin   code, pid, name        -> join it before the match starts
+ *   mpleave  code, pid              -> leave it before the match starts
+ *   mpstart  code, pid, rounds      -> the host starts the match with the players in the room
+ *   mppost   code, pid, ev          -> add one turn's event (a shot or a skipped turn); the first one for a turn wins
+ *   mpget    code, ver              -> the room (or {same:true} if it hasn't changed since version ver)
  * Nothing about students is returned without the right class code.
  */
 
@@ -42,6 +49,7 @@ function doGet(e) {
     else if (p.action === 'submitf') out = submitF_(p);
     else if (p.action === 'logf') out = logF_(p);
     else if (p.action === 'boardf') out = boardF_(p);
+    else if (p.action && p.action.indexOf('mp') === 0) out = room_(p);
     else out = { ok: false, error: 'Unknown action.' };
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
@@ -248,4 +256,98 @@ function finalBoard_(cls) {
 }
 function stripF_(list, myId) {
   return list.map(function (r) { return { rank: r.rank, name: r.name, cls: r.cls, mastered: r.mastered, score: r.score, you: r.id === myId }; });
+}
+
+/* ---------- multiplayer rooms (final/, ?mp=room) ----------
+ * A room is {code, seed, host, players:[{pid, name}], started, n, rounds, events:[...], ver} in the script cache
+ * (CacheService, 6 hours from the last change), never in the Sheet. Every device replays the same seeded match from
+ * the events, so a turn sends only a few numbers: {i, k:'shot', slot, x, dir, phi, v, q} or {i, k:'skip', slot, q, late}.
+ * Names are what players type in the lobby (16 characters at most) and vanish with the room. */
+var ROOM_SEC = 21600, ROOM_A = 'BCDFGHJKLMNPQRSTVWXZ', ROUNDS = [1, 2, 3, 4, 5, 6];
+function roomGet_(c) { var v = CacheService.getScriptCache().get('mp_' + c); return v ? JSON.parse(v) : null; }
+function roomPut_(r) { r.ver = (r.ver || 0) + 1; CacheService.getScriptCache().put('mp_' + r.code, JSON.stringify(r), ROOM_SEC); }
+function code_(v) { var s = String(v || '').trim().toUpperCase(); return /^[A-Z]{4}$/.test(s) ? s : null; }
+function pid_(v) { var s = String(v || ''); return /^p[a-z0-9]{4,12}$/.test(s) ? s : null; }
+function pname_(v) { return String(v || '').replace(/[<>&"=]/g, '').trim().slice(0, 16); }
+function num_(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
+// one turn's event, in the exact shape the game sends, or null
+function event_(r, raw) {
+  var e; try { e = JSON.parse(String(raw || '')); } catch (x) { return null; }
+  if (!e || typeof e !== 'object' || e.i !== r.events.length || e.i >= r.n * r.rounds) return null;
+  if (!(e.slot === Math.floor(e.slot) && e.slot >= 0 && e.slot < r.n) || (e.k !== 'shot' && e.k !== 'skip')) return null;
+  var out = { i: e.i, k: e.k, slot: e.slot };
+  if (e.k === 'shot') {
+    if (!num_(e.x, 0, 100) || (e.dir !== 1 && e.dir !== -1) || !num_(e.phi, -7, 7) || !num_(e.v, 0, 45)) return null;
+    out.x = e.x; out.dir = e.dir; out.phi = e.phi; out.v = e.v;
+  } else if (e.late === true) out.late = true;
+  if (e.q) {
+    var q = e.q;
+    if (typeof q !== 'object' || [0, 1, 2].indexOf(q.tries) < 0) return null;
+    out.q = { model: q.model === true, tries: q.tries, type: /^[a-z.:A-Z]{1,16}$/.test(q.type) ? q.type : '', id: /^[A-Z]+-[A-Z]+-\d{1,9}$/.test(q.id) ? q.id : '' };
+  }
+  return out;
+}
+function room_(p) {
+  var a = p.action, pid = pid_(p.pid), c = code_(p.code);
+  if (a === 'mpget') {
+    var g = c && roomGet_(c);
+    if (!g) return { ok: false, error: 'No room with that code.' };
+    return String(g.ver) === String(p.ver) ? { ok: true, same: true } : { ok: true, room: g };
+  }
+  if (!pid) return { ok: false, error: 'Bad request.' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(8000);
+  try {
+    if (a === 'mpnew') {
+      var name = pname_(p.name); if (!name) return { ok: false, error: 'Type your name first.' };
+      var code, tries = 0;
+      do { code = ''; for (var k = 0; k < 4; k++) code += ROOM_A[Math.floor(Math.random() * ROOM_A.length)]; } while (roomGet_(code) && ++tries < 20);
+      var nr = { code: code, seed: 10000 + Math.floor(Math.random() * 90000), host: pid, players: [{ pid: pid, name: name }],
+                 started: false, n: 0, rounds: 6, events: [], t: Date.now(), ver: 0 };
+      roomPut_(nr);
+      return { ok: true, room: nr };
+    }
+    var r = c && roomGet_(c);
+    if (!r) return { ok: false, error: 'No room with that code.' };
+    var inRoom = r.players.some(function (x) { return x.pid === pid; });
+    if (a === 'mpjoin') {
+      if (!inRoom) {
+        var nm = pname_(p.name); if (!nm) return { ok: false, error: 'Type your name first.' };
+        if (r.started) return { ok: false, error: 'That match has already started.' };
+        if (r.players.length >= 4) return { ok: false, error: 'That room is full (4 players).' };
+        r.players.push({ pid: pid, name: nm }); roomPut_(r);
+      }
+      return { ok: true, room: r };
+    }
+    if (!inRoom) return { ok: false, error: 'You are not in that room.' };
+    if (a === 'mpleave') {
+      if (r.started) return { ok: false, error: 'The match has started.' };
+      r.players = r.players.filter(function (x) { return x.pid !== pid; });
+      if (!r.players.length) { CacheService.getScriptCache().remove('mp_' + c); return { ok: true }; }
+      if (r.host === pid) r.host = r.players[0].pid;
+      roomPut_(r); return { ok: true, room: r };
+    }
+    if (a === 'mpstart') {
+      if (r.host !== pid || r.players.length < 2) return { ok: false, error: 'Only the host can start, with 2 to 4 players.' };
+      if (!r.started) { r.started = true; r.n = r.players.length; var rd = parseInt(p.rounds, 10); r.rounds = ROUNDS.indexOf(rd) >= 0 ? rd : 6; roomPut_(r); }
+      return { ok: true, room: r };
+    }
+    if (a === 'mppost') {
+      if (!r.started) return { ok: false, error: 'The match has not started.' };
+      var raw = String(p.ev || ''); if (raw.length > 400) return { ok: false, error: 'Bad request.' };
+      var e; try { e = JSON.parse(raw); } catch (x) { e = null; }
+      // the same event sent twice (a retry after a lost answer) is fine; any other event for a turn that has one is refused
+      if (e && typeof e.i === 'number' && e.i < r.events.length) {
+        var had = r.events[e.i];
+        return { ok: had.k === e.k && had.slot === e.slot && (had.k === 'skip' || had.v === e.v), room: r };
+      }
+      var ev = event_(r, raw);
+      if (!ev) return { ok: false, room: r, error: 'That turn is not open.' };
+      r.events.push(ev); roomPut_(r);
+      return { ok: true, room: r };
+    }
+    return { ok: false, error: 'Unknown action.' };
+  } finally {
+    lock.releaseLock();
+  }
 }

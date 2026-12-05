@@ -244,6 +244,10 @@ body:not(.mode-progress) .progress{display:none}
 .goal .gbar div{height:100%;background:var(--accent)}
 .lvl select{font:inherit;font-size:.85rem;padding:2px 4px;margin-left:4px}
 .end .news{margin:8px 0;font-weight:700}
+.end select{font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.end .mpopt{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
+.end .mpopt h3{margin:0 0 4px;font-size:1.15rem}
+.end .mpopt .row{flex-wrap:wrap;align-items:center}
 .end #lbBox{margin-top:12px}
 /* sign-in, who's playing, leaderboard */
 .who{font-size:.9rem;color:var(--muted);white-space:nowrap}
@@ -294,9 +298,10 @@ body:not(.mode-board) .board{display:none}
     <p>Final exam review for all six models: CVPM, UAPM, PMPM, BFPM, UbFPM and CnFPM. Every answer counts toward mastering your physics skills. How do you want to play?</p>
     <div class="cards">
       <button class="card" data-mode="play"><b>Play</b><span>Battle the computer’s tank. Before every shot you answer a physics question: right on the first try and you get to aim your release point; right on the second try and you have to time your release; wrong twice and the sling spins faster.</span><small>6 turns each · about 10 minutes · scored</small></button>
-      <button class="card" data-mode="board" id="boardCard" hidden><b>Leaderboard</b><span>Each class’s skills mastered and best scores, and the class goal, big enough to project. Needs the class code, or your teacher code for all classes.</span><small>Updates every 30 seconds</small></button>
+      <button class="card" data-mode="mp"><b>Multiplayer</b><span>2 to 4 tanks in one battle. Answer a question to earn each shot, then hit the other tanks: high arcs and knockouts score more. Play on one device taking turns, or each on your own device with a room code.</span><small>1 to 6 rounds · about 10 to 45 minutes</small></button>
       <button class="card" data-mode="practice"><b>Practice</b><span>Just the questions, one after another: which way ΣF, a and v point, picking the right FBD or VAD, v–t graphs, and solving with ΣF = ma. Pick a type to work on.</span><small>No battle · counts toward your progress</small></button>
       <button class="card" data-mode="progress"><b>My progress</b><span>Your physics skills: which ones you’ve mastered and what to work on next. A skill is mastered when you get it right on the first try on 2 different days.</span><small>Saved on this device</small></button>
+      <button class="card" data-mode="board" id="boardCard" hidden><b>Leaderboard</b><span>Each class’s skills mastered and best scores, and the class goal, big enough to project. Needs the class code, or your teacher code for all classes.</span><small>Updates every 30 seconds</small></button>
     </div>
   </div>
 </div>
@@ -2211,7 +2216,7 @@ body:not(.mode-board) .board{display:none}
     return q.reduce(function(pr,params){return pr.then(function(){return call(params).then(function(r){if(r&&r.ok) sent++;}).catch(function(){kept.push(params);});});},Promise.resolve())
       .then(function(){if(kept.length) save(KQ,(load(KQ)||[]).concat(kept));return sent;});
   }
-  window.SSLB={on:on,mock:MOCK,call:call,player:player,setPlayer:setPlayer,submit:submit,log:log,flush:flush,
+  window.SSLB={on:on,mock:MOCK,url:LEADERBOARD_URL,call:call,player:player,setPlayer:setPlayer,submit:submit,log:log,flush:flush,
     boardPrefs:function(v){if(v!==undefined) save(KB,v);return load(KB);}};
 })();
 </script>
@@ -2250,6 +2255,14 @@ body:not(.mode-board) .board{display:none}
      until its following turn. Each turn has TURN_SEC s for the question and the shot; past that the shot is lost. */
   var MPQ=(location.search.match(/[?&]mp=(local|room)\b/)||[])[1],mp=null,mpSetup=null,mpApplying=false,rng=Math.random,turnId=0;
   var MP_N=Math.max(2,Math.min(4,+((location.search.match(/[?&]n=(\d)/)||[])[1]||4)));
+  /* Rounds (Richard, 12/4): a 6-round match of 4 players takes about 45–50 min, so a match can be shorter. Hot-seat
+     takes ?rounds= (1–6) or the Multiplayer setup screen; in a room the host picks at Start and the room carries it.
+     Solo Play is always 6 turns. TURNS is set per match in newMatch. */
+  var MP_ROUNDS=[1,2,3,4,5,6],SOLO_TURNS=6,MP_MIN_TURN=1.9;   // MP_MIN_TURN: about how many minutes one turn takes (question, aim, flight)
+  function roundsOK(v){v=+v;return MP_ROUNDS.indexOf(v)>=0?v:0;}
+  function roundsFor(n){return n<=2?6:n===3?4:3;}   // the default: about 25 minutes
+  function mpMinutes(n,r){return Math.round(n*r*MP_MIN_TURN/5)*5||5;}
+  var MP_R=roundsOK((location.search.match(/[?&]rounds=(\d)/)||[])[1])||roundsFor(MP_N);
   var MP_PADS={2:[10,90],3:[10,50,90],4:[10,37,63,90]},MP_COL=['#2f62e0','#d9472b','#22955d','#8e4cc9'],MP_NAMES=['Blue','Red','Green','Purple'];
   /* A hit on another tank (Richard, 12/4): points = accuracy × (1 + H / HIGH), to one decimal. Accuracy is 10 on the
      middle of the tank, falling evenly to 3 at 2.25 m from it (the solo bands, made smooth); H is the arc's peak height
@@ -2271,7 +2284,17 @@ body:not(.mode-board) .board{display:none}
   // before they skip a silent player's turn (the player may have closed the laptop)
   var PAUSE_MAX=60000,MP_GRACE=PAUSE_MAX+30000;
   function mpLeft(){return mp.deadline+(mp.pauseAt?Math.min(Date.now()-mp.pauseAt,PAUSE_MAX):0)-Date.now();}
-  var MPNET=(function(){
+  /* MPNET, the room transport. Every call answers through a callback, as a server would: create(pid, name, cb),
+     join(code, pid, name, cb), leave(code, pid), start(code, pid, rounds, cb), post(code, ev, cb), watch(code, f) (f gets
+     the room whenever it changes; returns a function that stops watching), get(code) (the last room seen, or null) and
+     load(code, cb). Two versions:
+     - local: localStorage + a BroadcastChannel, so tabs on one computer play a room with no server (?lb=mock, ?net=local,
+       or no leaderboard URL);
+     - server: the Apps Script web app (leaderboard.gs, actions mpnew … mpget; rooms live in its cache for 6 hours), polled
+       every POLL_MS while watching, so each student plays on their own device. On localhost, ?mpnet=URL points it at a
+       test server. */
+  var POLL_MS=2000,POLL_HIDDEN_MS=5000;
+  function localNet(){
     var bc=null;try{bc=new BroadcastChannel('ssmp');}catch(e){}
     var subs={};
     function key(c){return 'ssmp.room.'+c;}
@@ -2283,8 +2306,9 @@ body:not(.mode-board) .board{display:none}
     function later(cb,v){setTimeout(function(){cb(v);},20);}   // calls answer later, as a server would
     var A='BCDFGHJKLMNPQRSTVWXZ';
     return {
+      server:false,
       create:function(pid,name,cb){var c;do{c='';for(var i=0;i<4;i++) c+=A[Math.floor(Math.random()*A.length)];}while(get(c));
-        var r={code:c,seed:10000+Math.floor(Math.random()*90000),host:pid,players:[{pid:pid,name:name}],started:false,n:0,events:[],t:Date.now()};
+        var r={code:c,seed:10000+Math.floor(Math.random()*90000),host:pid,players:[{pid:pid,name:name}],started:false,n:0,rounds:6,events:[],t:Date.now()};
         put(r);later(cb,{ok:true,room:r});},
       join:function(c,pid,name,cb){var r=get(c);
         if(!r) return later(cb,{ok:false,msg:'No room with that code.'});
@@ -2295,15 +2319,57 @@ body:not(.mode-board) .board{display:none}
         later(cb,{ok:true,room:r});},
       leave:function(c,pid){var r=get(c);if(!r||r.started) return;r.players=r.players.filter(function(p){return p.pid!==pid;});
         if(!r.players.length){try{localStorage.removeItem(key(c));}catch(e){}return;}if(r.host===pid) r.host=r.players[0].pid;put(r);},
-      start:function(c,pid,cb){var r=get(c);if(!r||r.host!==pid||r.players.length<2) return later(cb,{ok:false});
-        r.started=true;r.n=r.players.length;put(r);later(cb,{ok:true,room:r});},
+      start:function(c,pid,rounds,cb){var r=get(c);if(!r||r.host!==pid||r.players.length<2) return later(cb,{ok:false});
+        r.started=true;r.n=r.players.length;r.rounds=roundsOK(rounds)||6;put(r);later(cb,{ok:true,room:r});},
       post:function(c,ev,cb){var r=get(c);if(!r||ev.i!==r.events.length) return later(cb||function(){},{ok:false,room:r});
         r.events.push(ev);put(r);later(cb||function(){},{ok:true});},
       watch:function(c,f){(subs[c]=subs[c]||[]).push(f);return function(){subs[c]=(subs[c]||[]).filter(function(g){return g!==f;});};},
-      get:get
+      get:get,
+      load:function(c,cb){later(cb,get(c));}
     };
+  }
+  function serverNet(url){
+    var rooms={},subs={},polls={};
+    var DOWN='Can’t reach the game server. Check the Wi-Fi and try again.';
+    function req(params){return fetch(url+'?'+new URLSearchParams(params).toString(),{redirect:'follow'}).then(function(r){return r.json();});}
+    function msg(res){return res&&res.error==='Unknown action.'?'Rooms aren’t switched on yet (the game server needs its update). Play on one device for now.':(res&&res.error)||DOWN;}
+    function tell(c){(subs[c]||[]).forEach(function(f){f(rooms[c]);});}
+    function got(r){if(!r||!r.code) return;var old=rooms[r.code];if(old&&(old.ver||0)>=(r.ver||0)) return;rooms[r.code]=r;tell(r.code);}
+    function poll(c){
+      if(!(subs[c]||[]).length){delete polls[c];return;}
+      req({action:'mpget',code:c,ver:rooms[c]?rooms[c].ver:''}).then(function(res){if(res&&res.ok&&res.room) got(res.room);},function(){})
+        .then(function(){polls[c]=setTimeout(function(){poll(c);},document.hidden?POLL_HIDDEN_MS:POLL_MS);});
+    }
+    // a shot must reach the room: retry a few times if the network drops (the server takes the same event twice safely)
+    function send(params,cb,left){
+      req(params).then(function(res){if(res&&res.room) got(res.room);cb(res&&res.ok?{ok:true,room:res.room}:{ok:false,room:res&&res.room,msg:msg(res)});},
+        function(){if(left>0) setTimeout(function(){send(params,cb,left-1);},1500); else cb({ok:false,msg:DOWN});});
+    }
+    return {
+      server:true,
+      create:function(pid,name,cb){send({action:'mpnew',pid:pid,name:name},cb,1);},
+      join:function(c,pid,name,cb){send({action:'mpjoin',code:c,pid:pid,name:name},cb,1);},
+      leave:function(c,pid){req({action:'mpleave',code:c,pid:pid}).catch(function(){});delete rooms[c];},
+      start:function(c,pid,rounds,cb){send({action:'mpstart',code:c,pid:pid,rounds:rounds},cb,2);},
+      post:function(c,ev,cb){send({action:'mppost',code:c,pid:mpPid(),ev:JSON.stringify(ev)},cb||function(){},3);},
+      watch:function(c,f){(subs[c]=subs[c]||[]).push(f);if(!polls[c]) polls[c]=setTimeout(function(){poll(c);},POLL_MS);
+        return function(){subs[c]=(subs[c]||[]).filter(function(g){return g!==f;});};},
+      get:function(c){return rooms[c]||null;},
+      load:function(c,cb){req({action:'mpget',code:c}).then(function(res){if(res&&res.ok&&res.room) got(res.room);cb(res&&res.ok?res.room:null);},function(){cb(rooms[c]||null);});}
+    };
+  }
+  var MPNET=(function(){
+    var q=location.search,test=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)&&(q.match(/[?&]mpnet=([^&]+)/)||[])[1];
+    if(test) return serverNet(decodeURIComponent(test));
+    if(SSLB.mock||/[?&]net=local\b/.test(q)||!SSLB.url) return localNet();
+    return serverNet(SSLB.url);
   })();
-  function mpPid(){var k='ssmp.pid',v;try{v=sessionStorage.getItem(k);if(!v){v='p'+Math.random().toString(36).slice(2,10);sessionStorage.setItem(k,v);}}catch(e){v='p'+Math.random().toString(36).slice(2,10);}return v;}
+  // who I am in a room, and the room I'm in: kept for this device on the real server (a student who closes the tab or
+  // reloads comes back into the match), for this tab otherwise (so tabs on one computer are different players)
+  var MP_PER_DEVICE=MPNET.server&&!/[?&]mpnet=/.test(location.search);   // decided once: setUrl rewrites the address later
+  function mpStore(){try{return MP_PER_DEVICE?localStorage:sessionStorage;}catch(e){return null;}}
+  function mpPid(){var k='ssmp.pid',st=mpStore(),v=st&&st.getItem(k);if(!/^p[a-z0-9]{4,12}$/.test(v||'')){v='p'+Math.random().toString(36).slice(2,10).replace(/[^a-z0-9]/g,'');if(v.length<5) v+='x0x0';try{st.setItem(k,v);}catch(e){}}return v;}
+  function mpSaved(c){var st=mpStore();try{if(c===undefined) return st.getItem('ssmp.code');if(c) st.setItem('ssmp.code',c); else st.removeItem('ssmp.code');}catch(e){}return null;}
   function mulberry(a){return function(){a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
   function human(i){return mp?(mp.room?i===mp.me:true):i===0;}   // whose shot is played by a person on this device (in a room: only my tank)
   function shooterTank(){return tanks[mp?shooter:0];} // the tank the controls drive
@@ -2366,7 +2432,7 @@ body:not(.mode-board) .board{display:none}
     st.n++;if(r.model){st.model++;st.score+=P.model;}
     if(r.tries===1){st.first++;st.score+=P.first;} else if(r.tries===2){st.second++;st.score+=P.second;}
     (st.ids=st.ids||[]).push(r.id);
-    var b=st.byType[r.type];b.n++;if(r.tries===1)b.first++;else if(r.tries===2)b.second++;
+    var b=st.byType[r.type];if(b){b.n++;if(r.tries===1)b.first++;else if(r.tries===2)b.second++;}
   }
   var col={};
 
@@ -2415,8 +2481,9 @@ body:not(.mode-board) .board{display:none}
   }
   function newMatch(){
     ramp=null;cpuK=0;lastTries=2;matchLevel=LEVELS[level]?level:'rookie';
-    if(mpSetup){mp={n:mpSetup.n,seed:mpSetup.seed,deadline:0,room:mpSetup.code,me:mpSetup.me,names:mpSetup.names,ti:-1,events:[],skipSent:-1};rng=mulberry(mp.seed);}
-    else if(MPQ==='local'){mp={n:MP_N,seed:MP_SEED||10000+Math.floor(Math.random()*90000),deadline:0,ti:-1};rng=mulberry(mp.seed);} else {mp=null;rng=Math.random;}
+    if(mpSetup){mp={n:mpSetup.n,seed:mpSetup.seed,rounds:mpSetup.rounds,deadline:0,room:mpSetup.code,me:mpSetup.me,names:mpSetup.names,ti:-1,events:mpSetup.events||[],skipSent:-1};rng=mulberry(mp.seed);}
+    else if(MPQ==='local'){mp={n:MP_N,rounds:MP_R,seed:MP_SEED||10000+Math.floor(Math.random()*90000),deadline:0,ti:-1};rng=mulberry(mp.seed);} else {mp=null;rng=Math.random;}
+    TURNS=mp?mp.rounds||SOLO_TURNS:SOLO_TURNS;
     var pads=makeTerrain();
     if(mp){
       var mid=WW/2;
@@ -2725,7 +2792,8 @@ body:not(.mode-board) .board{display:none}
     say(t.name+'’s turn (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' '+t.name+' is back, with a shield until its next turn.':'')+
       (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':''));
     sync();
-    if(mp.room&&shooter!==mp.me){   // someone else's turn: wait for their shot to arrive from the room
+    // someone else's turn, or one of mine the room already has (back after a reload): wait for the shot from the room
+    if(mp.room&&(shooter!==mp.me||mp.events[mp.ti])){
       phase='wait';rdDock(true);say(t.name+'’s turn (round '+turnNo+' of '+TURNS+').'+(back?' '+t.name+' is back, with a shield until its next turn.':'')+
         (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':''));sync();mpPump();return;}
     if(mp.room) rdDock(false);
@@ -2817,49 +2885,83 @@ body:not(.mode-board) .board{display:none}
       $('rdFb').textContent='';$('rdId').hidden=false;$('rdNext').hidden=false;
     }
   }
-  /* ---------- the lobby: a name, then New room or Join with a code; the host starts the match ---------- */
-  var lobby={code:null,unwatch:null};
+  /* ---------- the Multiplayer screen (menu card, ?mode=mp): one device taking turns, or a room across devices ---------- */
+  function roundOpts(n,sel){return MP_ROUNDS.map(function(r){return '<option value="'+r+'"'+(r===sel?' selected':'')+'>'+r+' round'+(r>1?'s':'')+' · about '+mpMinutes(n,r)+' min</option>';}).join('');}
+  function mpScreen(){
+    mode=null;MPQ=null;$('menu').hidden=true;$('qwrap').hidden=true;setUrl('?mode=mp');
+    var n=MP_N,r=MP_R,picked=false;
+    $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">2 to 4 tanks. Each turn, answer a physics question to earn your shot, the same way as in Play. Hits, high arcs, knockouts and answers all score; most points after the last round wins.</div>'+
+      '<div class="mpopt"><h3>Each on your own device</h3><div class="hint">One player makes a room and reads out its 4-letter code; the others join with it. Everyone else gets quick review questions while they wait.</div>'+
+      '<div class="row"><button class="btn" id="mpRoom">Make or join a room</button></div></div>'+
+      '<div class="mpopt"><h3>Take turns on one device</h3><div class="hint">Pass the laptop: each tank answers its own question. These answers aren’t saved to anyone’s progress.</div>'+
+      '<div class="row"><label class="label" for="mpN">Tanks</label><select id="mpN">'+[2,3,4].map(function(k){return '<option'+(k===n?' selected':'')+'>'+k+'</option>';}).join('')+'</select>'+
+      '<label class="label" for="mpR">Rounds</label><select id="mpR">'+roundOpts(n,r)+'</select><button class="btn" id="mpLocal">Start</button></div></div>'+
+      '<div class="row"><button class="btn ghost" id="mpBack">Back to the menu</button></div>';
+    $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Multiplayer');
+    $('mpN').onchange=function(){n=+this.value;if(!picked) r=roundsFor(n);$('mpR').innerHTML=roundOpts(n,r);};
+    $('mpR').onchange=function(){r=+this.value;picked=true;};
+    $('mpLocal').onclick=function(){MP_N=n;MP_R=r;MPQ='local';$('endwrap').hidden=true;enterMode('play');};
+    $('mpRoom').onclick=function(){MPQ='room';setUrl('?mp=room');mpLobby();};
+    $('mpBack').onclick=function(){$('endwrap').hidden=true;showMenu();};
+    $('mpRoom').focus();
+  }
+  /* ---------- the lobby: a name, then New room or Join with a code; the host picks the rounds and starts ---------- */
+  var lobby={code:null,unwatch:null,rounds:0};
   function mpName(){var p=SSLB.on()&&SSLB.player(),k='ssmp.name',v;try{v=sessionStorage.getItem(k);}catch(e){}return v||(p?p.name:'');}
   function mpLobby(msg){
-    mode=null;$('menu').hidden=true;$('qwrap').hidden=true;
+    mode=null;MPQ='room';$('menu').hidden=true;$('qwrap').hidden=true;
     if(lobby.code){var r=MPNET.get(lobby.code);if(r){mpLobbyShow(r);return;}lobby.code=null;}
-    $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">2 to 4 players, each on their own device. One makes a room and reads out its code; the others join with it. (Test version: tabs on this computer.)</div>'+
+    var saved=mpSaved();
+    if(saved&&!msg){   // this device was in a room (a reload, or the tab was closed): go back into it
+      $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">Going back to room '+esc(saved)+'…</div>';$('endwrap').hidden=false;
+      MPNET.load(saved,function(r){
+        if(r&&r.players.some(function(p){return p.pid===mpPid();})&&(!r.started||r.events.length<r.n*r.rounds)){mpEnter(r);return;}
+        mpSaved(null);mpLobby('');});
+      return;
+    }
+    $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">2 to 4 players, each on their own device. One makes a room and reads out its code; the others join with it.'+(MPNET.server?'':' (Test version: tabs on this computer.)')+'</div>'+
       '<label class="label" for="mpName">Your name</label><input id="mpName" maxlength="16" autocomplete="off" value="'+esc(mpName())+'">'+
       '<div class="row"><button class="btn" id="mpNew">New room</button></div>'+
       '<label class="label" for="mpCode">Or join a room</label><div class="row"><input id="mpCode" maxlength="4" autocomplete="off" placeholder="Code" style="text-transform:uppercase;width:7em"><button class="btn ghost" id="mpJoin">Join</button></div>'+
-      '<div class="hint" id="mpMsg">'+(msg||'')+'</div><div class="row"><button class="btn ghost" id="mpBack">Back to the menu</button></div>';
+      '<div class="hint" id="mpMsg" role="status">'+(msg||'')+'</div><div class="row"><button class="btn ghost" id="mpBack">Back</button></div>';
     $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Multiplayer');
-    function nm(){var v=$('mpName').value.trim().slice(0,16);if(!v){$('mpMsg').textContent='Type your name first.';$('mpName').focus();return null;}try{sessionStorage.setItem('ssmp.name',v);}catch(e){}return v;}
-    $('mpNew').onclick=function(){var n=nm();if(!n) return;MPNET.create(mpPid(),n,function(res){mpEnter(res.room);});};
+    function nm(){var v=$('mpName').value.replace(/[<>&"=]/g,'').trim().slice(0,16);if(!v){$('mpMsg').textContent='Type your name first.';$('mpName').focus();return null;}try{sessionStorage.setItem('ssmp.name',v);}catch(e){}return v;}
+    function busy(on){$('mpNew').disabled=on;$('mpJoin').disabled=on;if(on) $('mpMsg').textContent=MPNET.server?'Connecting…':'';}
+    $('mpNew').onclick=function(){var n=nm();if(!n) return;busy(true);MPNET.create(mpPid(),n,function(res){busy(false);if(!res.ok){$('mpMsg').textContent=res.msg;return;}mpEnter(res.room);});};
     $('mpJoin').onclick=function(){var n=nm();if(!n) return;var c=$('mpCode').value.trim().toUpperCase();
-      MPNET.join(c,mpPid(),n,function(res){if(!res.ok){$('mpMsg').textContent=res.msg;return;}mpEnter(res.room);});};
+      if(!/^[A-Z]{4}$/.test(c)){$('mpMsg').textContent='A room code is 4 letters.';$('mpCode').focus();return;}
+      busy(true);MPNET.join(c,mpPid(),n,function(res){busy(false);if(!res.ok){$('mpMsg').textContent=res.msg;return;}mpEnter(res.room);});};
     $('mpCode').onkeydown=function(e){if(e.key==='Enter') $('mpJoin').click();};
-    $('mpBack').onclick=function(){$('endwrap').hidden=true;showMenu();};
+    $('mpBack').onclick=function(){$('endwrap').hidden=true;mpScreen();};
     (mpName()?$('mpCode'):$('mpName')).focus();
   }
   function mpEnter(r){
     if(lobby.unwatch) lobby.unwatch();
-    lobby.code=r.code;lobby.unwatch=MPNET.watch(r.code,mpRoomChanged);
+    lobby.code=r.code;mpSaved(r.code);lobby.unwatch=MPNET.watch(r.code,mpRoomChanged);
     mpLobbyShow(r);
   }
   function mpLobbyShow(r){
     var pid=mpPid(),me=r.players.map(function(p){return p.pid;}).indexOf(pid);
-    if(me<0){lobby.code=null;mpLobby('You are not in room '+r.code+'.');return;}
+    if(me<0){lobby.code=null;mpSaved(null);mpLobby('You are not in room '+r.code+'.');return;}
     if(r.started){mpBegin(r,me);return;}
-    var host=r.host===pid,hn=(r.players.filter(function(p){return p.pid===r.host;})[0]||{}).name;
+    var host=r.host===pid,hn=(r.players.filter(function(p){return p.pid===r.host;})[0]||{}).name,np=Math.max(2,r.players.length);
+    var rr=lobby.rounds||roundsFor(np),sel=$('mpRounds');if(sel&&host) rr=+sel.value;
     $('endcard').innerHTML='<h2>Room <span style="letter-spacing:.15em">'+r.code+'</span></h2><div class="hint">Others join with this code.</div>'+
       '<table class="shots">'+r.players.map(function(p,i){return '<tr><td><b style="color:'+MP_COL[i]+'">■ '+esc(p.name)+'</b>'+(p.pid===pid?' (you)':'')+(p.pid===r.host?' · host':'')+'</td></tr>';}).join('')+'</table>'+
+      (host?'<div class="row"><label class="label" for="mpRounds">Rounds</label><select id="mpRounds">'+roundOpts(np,rr)+'</select></div>':'')+
       '<div class="row">'+(host?'<button class="btn" id="mpStart"'+(r.players.length<2?' disabled':'')+'>Start with '+r.players.length+' player'+(r.players.length===1?'':'s')+'</button>':'<span class="hint">Waiting for '+esc(hn||'the host')+' to start…</span>')+
-      '<button class="btn ghost" id="mpLeave">Leave</button></div>'+(host&&r.players.length<2?'<div class="hint">Waiting for at least one more player.</div>':'');
+      '<button class="btn ghost" id="mpLeave">Leave</button></div><div class="hint" id="mpMsg" role="status">'+(host&&r.players.length<2?'Waiting for at least one more player.':'')+'</div>';
     $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Room '+r.code);
-    if($('mpStart')) $('mpStart').onclick=function(){MPNET.start(r.code,pid,function(){});};
-    $('mpLeave').onclick=function(){MPNET.leave(r.code,pid);if(lobby.unwatch) lobby.unwatch();lobby.code=null;mpLobby();};
+    if($('mpRounds')) $('mpRounds').onchange=function(){lobby.rounds=+this.value;};
+    if($('mpStart')) $('mpStart').onclick=function(){var b=this;b.disabled=true;
+      MPNET.start(r.code,pid,+$('mpRounds').value,function(res){if(!res.ok){b.disabled=false;$('mpMsg').textContent=res.msg||'Couldn’t start.';return;}if(res.room) mpRoomChanged(res.room);});};
+    $('mpLeave').onclick=function(){MPNET.leave(r.code,pid);if(lobby.unwatch) lobby.unwatch();lobby.code=null;mpSaved(null);mpLobby('');};
   }
   function mpBegin(r,me){
     if(mp&&mp.room===r.code) return;
-    mpSetup={n:r.n,seed:r.seed,code:r.code,me:me,names:r.players.slice(0,r.n).map(function(p){return p.name;})};
-    $('endwrap').hidden=true;$('menu').hidden=true;mode='play';fit();newMatch();
-    mp.events=r.events;mpPump();
+    mpSetup={n:r.n,seed:r.seed,rounds:roundsOK(r.rounds)||6,code:r.code,me:me,events:r.events,names:r.players.slice(0,r.n).map(function(p){return p.name;})};
+    $('endwrap').hidden=true;$('menu').hidden=true;mode='play';setUrl('?mp=room');fit();newMatch();
+    mpPump();
   }
   function mpExplode(r){
     var owner=proj.owner,me=tanks[owner],st=me.stats,hit=[],msgs=[],res='';
@@ -2938,14 +3040,16 @@ body:not(.mode-board) .board{display:none}
     return tanks.map(function(t,i){return {t:t,i:i};}).sort(function(a,b){return b.t.stats.score-a.t.stats.score||b.t.stats.hits-a.t.stats.hits||a.i-b.i;});
   }
   function mpFinish(){
-    rdDock(false);turnNo=TURNS;var rk=mpRank(),top=rk.filter(function(x){return x.t.stats.score===rk[0].t.stats.score;});
+    rdDock(false);
+    if(mp.room){if(lobby.unwatch){lobby.unwatch();lobby.unwatch=null;}mpSaved(null);}   // the match is over: stop polling the room
+    turnNo=TURNS;var rk=mpRank(),top=rk.filter(function(x){return x.t.stats.score===rk[0].t.stats.score;});
     over=top.length>1?'A tie: '+top.map(function(x){return x.t.name;}).join(' and ')+'!':rk[0].t.name+' wins!';
     phase='over';say(over);sync();
     setTimeout(function(){if(phase==='over'&&mp) mpShowEnd();},900);
   }
   function mpShowEnd(){
     var rk=mpRank();
-    $('endcard').innerHTML='<h2>'+over+'</h2><div>'+TURNS+' rounds · '+mp.n+' tanks</div>'+
+    $('endcard').innerHTML='<h2>'+over+'</h2><div>'+TURNS+' round'+(TURNS>1?'s':'')+' · '+mp.n+' tanks</div>'+
       '<table class="shots"><tr><th></th><th>Tank</th><th>Points</th><th>Hits</th><th>KOs</th><th>First try</th><th>Knocked out</th></tr>'+
       rk.map(function(x){var st=x.t.stats,place=1+rk.filter(function(y){return y.t.stats.score>st.score;}).length;return '<tr><td>'+place+'</td><td><b style="color:'+x.t.color+'">■ '+esc(x.t.name)+(mp.room&&x.i===mp.me?' (you)':'')+'</b></td><td><b>'+st.score+'</b></td><td>'+st.hits+'</td><td>'+st.kos+'</td><td>'+st.first+' of '+st.n+'</td><td>'+st.kod+'</td></tr>';}).join('')+'</table>'+
       '<div class="row">'+(mp.room?'<button class="btn" id="endAgain">New room</button>':'<button class="btn" id="endAgain">Play again</button>')+'<button class="btn ghost" id="endMenu">Change mode</button></div>'+
@@ -2958,7 +3062,7 @@ body:not(.mode-board) .board{display:none}
     $('endAgain').onclick=function(){$('endwrap').hidden=true;if(mp.room){mpLeaveRoom();mpLobby();} else newMatch();};
     $('endMenu').onclick=function(){$('endwrap').hidden=true;if(mp.room) mpLeaveRoom();showMenu();};
   }
-  function mpLeaveRoom(){rdDock(false);rd={q:null,done:false,n:0,right:0,min:false};if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSetup=null;mp=null;}
+  function mpLeaveRoom(){rdDock(false);rd={q:null,done:false,n:0,right:0,min:false};if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSaved(null);mpSetup=null;mp=null;}
 
   /* ---------- update ---------- */
   function update(dt){
@@ -3328,11 +3432,12 @@ body:not(.mode-board) .board{display:none}
   function setUrl(q){   // keeps ?lb=mock while testing
     if(SSLB.mock) q=(q?q+'&':'?')+'lb=mock';
     if(TEST) q=(q?q+'&':'?')+'test';
-    if(MPQ&&/mode=play/.test(q)) q+='&mp='+MPQ+'&n='+MP_N;
+    var tn=location.search.match(/[?&](mpnet=[^&]+|net=local)\b/);if(tn) q=(q?q+'&':'?')+tn[1];   // rooms on a localhost test server, or between tabs
+    if(MPQ==='local'&&/mode=play/.test(q)) q+='&mp=local&n='+MP_N+'&rounds='+MP_R;
     try{history.replaceState(null,'',location.pathname+q);}catch(e){}
   }   // not allowed from file:/data: previews
   function showMenu(){
-    mode=null;matchId++;$('qwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
+    mode=null;matchId++;MPQ=null;$('qwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
     document.body.classList.remove('mode-practice');document.body.classList.remove('mode-board');document.body.classList.remove('mode-progress');practiceQueue=[];
     $('menu').hidden=false;setUrl('');
     var c=document.querySelector('.card');if(c) c.focus();
@@ -3343,6 +3448,7 @@ body:not(.mode-board) .board{display:none}
     document.body.classList.toggle('mode-board',m==='board');
     document.body.classList.toggle('mode-progress',m==='progress');
     if(m==='progress'){say('My progress');showProgress();return;}
+    if(m==='mp'){mpScreen();return;}
     stopBoard();showWho();
     if(m==='board'){say('Leaderboard');openBoard();return;}
     if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest&&!TEST&&!MPQ) signIn(function(){newMatch();}); else newMatch();}
@@ -3541,7 +3647,8 @@ body:not(.mode-board) .board{display:none}
         say('Test mode, turn '+turnNo+' of '+TURNS+': '+(shotMode==='aim'?'drag the red R, set the speed, then Fire.':'set the speed, then Release at the right moment.'));sync();}});   // takes effect now if you haven't fired
     $('testDoll').addEventListener('click',function(){if(mode==='play'&&!over){doll=null;maybeDoll(true);}});
   }
-  if(SSLB.on()){$('boardCard').hidden=false;document.documentElement.style.setProperty('--ncards',4);SSLB.flush();}
+  document.documentElement.style.setProperty('--ncards',SSLB.on()?3:4);   // 5 cards: 3 + 2; 4 cards: one row
+  if(SSLB.on()){$('boardCard').hidden=false;SSLB.flush();}
 
   [['dL',-1],['dR',1]].forEach(function(b){
     var el=$(b[0]);
@@ -3575,10 +3682,14 @@ body:not(.mode-board) .board{display:none}
   }
   window.addEventListener('resize',fit);
 
-  var prev=null;
+  var prev=null,CATCHUP=5;
   function loop(ts){
     var dt=prev===null?0:Math.min(0.05,(ts-prev)/1000);prev=ts;
-    update(dt);draw();
+    // a room device that has fallen behind (back after a reload, or its tab was in the background) replays the
+    // waiting shots CATCHUP× faster until it is on the current turn
+    var k=mp&&mp.room&&mp.events&&mp.events.length>mp.ti+1&&phase!=='question'?CATCHUP:1;
+    for(var i=0;i<k;i++) update(dt);
+    draw();
     requestAnimationFrame(loop);
   }
   var want=(location.search.match(/[?&]mode=(\w+)/)||[])[1];
@@ -3586,6 +3697,7 @@ body:not(.mode-board) .board{display:none}
   var wantQ=(location.search.match(/[?&]q=([\w-]+)/)||[])[1];
   if(wantQ&&window.SSQ.parseId(wantQ)){enterMode('practice',true);$('pId').value=wantQ;practiceId(wantQ);}
   else if(MPQ==='room'){$('menu').hidden=true;fit();mpLobby();}
+  else if(want==='mp') enterMode('mp');
   else if(MPQ) enterMode('play');
   else if(want==='play'||want==='practice'||want==='progress'||(want==='board'&&SSLB.on())) enterMode(want); else showMenu();
   requestAnimationFrame(loop);

@@ -74,6 +74,14 @@ A final-review score can be up to 148: the bonus question at the end of a match 
 
 The script creates both tabs the first time it saves to them. It needs the redeploy described above (Manage deployments → pencil → New version) before the final-review version can save; until then that version says it can't save and the live game is unaffected.
 
+### Multiplayer rooms (final-review version)
+
+Students on their own devices play in a room: one taps **Multiplayer → Make or join a room → New room** and reads out the 4-letter code, the others join with it, and the host picks the rounds and starts. The same script runs the rooms (actions `mpnew`, `mpjoin`, `mpleave`, `mpstart`, `mppost`, `mpget`). A room lives only in the script's cache for 6 hours: **nothing about rooms is written to the Sheet**, and the names in a room are whatever the players type. No class code is needed for a room.
+
+Rooms need the same redeploy (Manage deployments → pencil → New version). Until then, a student who taps New room sees "Rooms aren't switched on yet", and taking turns on one device still works.
+
+Each device in a room asks the script for news every 2 seconds. A class of 24 in rooms of 4 makes about 12 requests a second, which is inside Apps Script's limits. If rooms feel slow in class, play on one device and pass it around.
+
 ## Limits worth knowing
 
 - Students pick their own name from the class list, so a student could pick a classmate's name. The class code keeps outsiders out, but it doesn't stop that.
