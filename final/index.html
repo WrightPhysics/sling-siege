@@ -189,6 +189,8 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .q-choices.four{grid-template-columns:repeat(4,1fr)}
 .flist,.eqc{padding:10px 10px 10px 30px;text-align:left;font-size:1.05rem;line-height:1.9}
 .sketch .mmdot{fill:var(--ink)}
+.sketch .acc line{stroke:var(--acc)} .sketch .acc polygon{fill:var(--acc)} .sketch .mmlab-a{fill:var(--acc);font-family:var(--font);font-weight:700} .sketch .mmlab-a-arr{fill:none;stroke:var(--acc);stroke-width:1.3;stroke-linecap:round}
+.q-fb .mm-sol{margin-top:8px} .q-fb .mm-sol svg{display:block;max-width:100%;height:auto} .q-fb .mm-sol p{margin:0 0 4px}
 .sketch .mmlab{fill:var(--ink);font-family:var(--font)} .sketch .mmlab-arr{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round}
 .sketch .vel line{stroke:var(--vel)} .sketch .vel polygon{fill:var(--vel)}
 .sketch .velx line{stroke:var(--hx)} .sketch .velx polygon{fill:var(--hx)} .sketch .vely line{stroke:var(--hy)} .sketch .vely polygon{fill:var(--hy)} .sketch .mmx{fill:var(--hx)} .sketch .mmy{fill:var(--hy)}
@@ -1376,6 +1378,12 @@ body:not(.mode-board) .board{display:none}
     return '<text class="mmlab" x="'+r1(x0)+'" y="'+r1(y)+'" font-size="13"><tspan font-style="italic">v</tspan><tspan font-size="70%" dy="0.3em">'+i+'</tspan></text>'+
       '<path class="mmlab-arr" d="M'+r1(x0)+','+r1(y-11)+' L'+r1(x0+7.5)+','+r1(y-11)+' M'+r1(x0+5)+','+r1(y-13.2)+' L'+r1(x0+7.8)+','+r1(y-11)+' L'+r1(x0+5)+','+r1(y-8.8)+'"/>';
   }
+  // a⃗ label (red), centered on x (or followed by tail, e.g. ' = 0')
+  function aLab(x,y,tail){
+    var x0=tail?x:x-4;
+    return '<text class="mmlab-a" x="'+r1(x0)+'" y="'+r1(y)+'" font-size="14"><tspan font-style="italic">a</tspan>'+(tail||'')+'</text>'+
+      '<path class="mmlab-a-arr" d="M'+r1(x0)+','+r1(y-12)+' L'+r1(x0+7.5)+','+r1(y-12)+' M'+r1(x0+5)+','+r1(y-14.2)+' L'+r1(x0+7.8)+','+r1(y-12)+' L'+r1(x0+5)+','+r1(y-9.8)+'"/>';
+  }
   function mapRange(pos,vel,dt){var xs=[0];pos.forEach(function(x,i){xs.push(x,x+vel[i]*dt/2);});return [Math.min.apply(null,xs),Math.max.apply(null,xs)];}
   function mapSVG(pos,vel,o){
     o=o||{};var vert=!!o.vert,W=o.w||(vert?170:320),H=o.h||(vert?260:112),dt=o.dt||1,cls=o.cls||'mmdot',vcls=o.vcls||'vel';
@@ -1413,6 +1421,16 @@ body:not(.mode-board) .board{display:none}
       ext[1]=Math.min(ext[1],ly-17);ext[2]=Math.max(ext[2],lx+(vert?30:16));
     });
     if(rest&&rest.j>rest.i) labs=labs.slice(0,rest.at)+vLab(rest.lx,rest.ly,rest.i+'–'+rest.j,rest.an);
+    // o.acc (m/s/s, horizontal maps): the acceleration vector a⃗ in red beside the map, drawn as the change in velocity
+    // between neighbouring dots (Δv⃗ = a⃗Δt, Richard: labelled a⃗, not Δv⃗) at the velocity vectors' scale; a = 0 is written out
+    if(o.acc!==undefined&&!vert){
+      var ay=line-24,aL=o.acc*dt*dt/2*k;   // Δv⃗ = a⃗Δt between neighbouring dots, at the velocity vectors' scale (v·Δt/2)if(o.acc&&Math.abs(aL)<13) aL=Math.sign(aL)*13;
+      var acx=Math.max(W,ext[2])+14+Math.max(30,Math.abs(aL)/2);
+      labs+='<line class="axis" x1="'+r1(acx-Math.max(30,Math.abs(aL)/2)-8)+'" y1="'+(line-50)+'" x2="'+r1(acx-Math.max(30,Math.abs(aL)/2)-8)+'" y2="'+(line+6)+'" style="opacity:.35"/>';
+      if(o.acc){arr+=fArrow(acx-aL/2,ay,acx+aL/2,ay,2.4,'acc');labs+=aLab(acx,ay-10);}
+      else labs+=aLab(acx-12,ay+4,' = 0');
+      ext[2]=Math.max(ext[2],acx+Math.max(30,Math.abs(aL)/2)+6);ext[1]=Math.min(ext[1],ay-27);
+    }
     // grow the frame so no stacked label is cut off
     var dy=Math.max(0,-ext[1]),W2=Math.max(W,ext[2]);
     if(dy||W2>W) return svg(W2,H+dy,'<g transform="translate(0,'+r1(dy)+')">'+out+arr+dots+labs+'</g>','sketch mm');
@@ -1476,6 +1494,18 @@ body:not(.mode-board) .board{display:none}
   }
   function sgn(x,u){return '('+(x<0?'−':'+')+num(Math.abs(x))+' '+u+')';}
   var VX=vec('x'),VVv=vec('v'),VX0=vec('x','0'),VV0=vec('v','0'),VA=vec('a');
+  // the worked answer's motion map (Richard, 12/7): the velocity vectors and, beside them, the acceleration vector in red,
+  // so the equation's vectors (x⃗0, v⃗0, a⃗) are tied to the picture
+  function eqMap(x0,v0,a,dt,n,note){
+    var ts=[];for(var i=0;i<=n;i++) ts.push(i*dt);
+    var pos=ts.map(function(t){return x0+v0*t+0.5*a*t*t;}),vel=ts.map(function(t){return v0+a*t;});
+    // the number line fits the motion (its tick labels give the positions), so the dots aren't squeezed toward 0
+    var xs=[];pos.forEach(function(x,i){xs.push(x,x+vel[i]*dt/2);});
+    var lo=Math.min.apply(null,xs),hi=Math.max.apply(null,xs),pad=Math.max(0.5,(hi-lo)*0.08);
+    return '<div class="mm-sol"><p>The motion map, a dot every '+num(dt)+' s from '+vec('v','0')+' at <i>t</i> = 0 s, and the acceleration '+VA+' (red): '+note+'</p>'+mapSVG(pos,vel,{dt:dt,acc:a,lo:lo-pad,hi:hi+pad,w:440})+'</div>';
+  }
+  // a clock step that lands on the stop (a dot with v = 0 there) with 3 to 6 steps
+  function stopDt(T){var c=[2,1,0.5,0.25,0.125];for(var i=0;i<c.length;i++){var n=T/c[i];if(Math.abs(n-Math.round(n))<1e-9&&n>=3&&n<=6) return c[i];}return T/4;}
   function eqChoices(cands){
     var seen={},keep=[];cands.forEach(function(c){if(!seen[c.html]){seen[c.html]=1;keep.push(c);}});
     var bad=shuffle(keep.slice(1)).slice(0,3);
@@ -1495,7 +1525,8 @@ body:not(.mode-board) .board{display:none}
     var g=plotSVG([[0,x0],[T,x1]],{tmax:T,ymin:lo,ymax:hi,ylab:tl('x','','m'),ticks:{t:1,y:ys},w:300,h:220});
     return {sc:null,model:'V',title:'Position equation',prompt:'Which equation describes this cart’s motion?',
       left:'<p>A cart moves along a straight track. Its position–time graph:</p>'+g,kind:'choice',choices:eqChoices(c),gridCls:'one',
-      explain:'Slope = Δ<i>x</i>/Δ<i>t</i> = ('+num(x1)+' m − '+sgn(x0,'m')+') / ('+T+' s) = '+num(v)+' m/s, and at <i>t</i> = 0 s the cart is at '+num(x0)+' m. So '+eq(v,x0)+'.'};
+      explain:'Slope = Δ<i>x</i>/Δ<i>t</i> = ('+num(x1)+' m − '+sgn(x0,'m')+') / ('+T+' s) = '+num(v)+' m/s, and at <i>t</i> = 0 s the cart is at '+num(x0)+' m. So '+eq(v,x0)+'.'+
+        eqMap(x0,v,0,1,T,'equally spaced dots, every '+vec('v')+' the same, so '+VA+' = 0.')};
   }
   function eqUAQ(){
     if(R()<0.5){   // from a v-t graph: the velocity equation
@@ -1526,7 +1557,9 @@ body:not(.mode-board) .board{display:none}
     return {sc:null,model:'A',title:'Position equation',prompt:'Which equation gives the cart’s position at any clock reading <i>t</i>?',
       left:'<p>At clock reading <i>t</i> = 0 s, a cart is at '+VX+' = '+sgn(x0,'m')+' and is moving to the <b>'+(right?'right':'left')+'</b> at '+v0s+' m/s. It is <b>'+(speed?'speeding up':'slowing down')+'</b> at a steady '+aa+' '+MPSS+'. Right is positive.</p>',
       kind:'choice',choices:eqChoices(c2),gridCls:'one',
-      explain:VX+' = ½'+VA+'<i>t</i>² + '+VV0+'<i>t</i> + '+VX0+'. '+VV0+' = '+num(V0)+' m/s, and '+VA+' = '+num(A)+' '+MPSS+' ('+(speed?'same direction as':'opposite to')+' '+VVv+' because it is '+(speed?'speeding up':'slowing down')+').'};
+      explain:VX+' = ½'+VA+'<i>t</i>² + '+VV0+'<i>t</i> + '+VX0+'. '+VV0+' = '+num(V0)+' m/s, and '+VA+' = '+num(A)+' '+MPSS+' ('+(speed?'same direction as':'opposite to')+' '+VVv+' because it is '+(speed?'speeding up':'slowing down')+').'+
+        (speed?eqMap(x0,V0,A,1,4,'each '+vec('v')+' is longer than the one before, and '+VA+' points the same way as '+vec('v')+'.')
+              :eqMap(x0,V0,A,stopDt(v0s/aa),Math.round(v0s/aa/stopDt(v0s/aa)),'the cart slows to a stop at the last dot (no velocity arrow there); each '+vec('v')+' is shorter, and '+VA+' points opposite to '+vec('v')+'.'))};
   }
   function trackSk(xa,xb,va,vb){
     var lo=Math.min(0,xa,xb)-6,hi=Math.max(0,xa,xb)+6;function X(x){return 20+(x-lo)/(hi-lo)*280;}
