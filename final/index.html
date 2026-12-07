@@ -1826,7 +1826,7 @@ body:not(.mode-board) .board{display:none}
   function shotQ(seed){
     var v=Math.floor(seed/1000)/10,th=seed%1000,what=pick(['time','range','height']),r=angledSteps(v,th,what,'('+num(v)+' m/s)');
     return {sc:null,model:'P',title:'Bonus: your shot',kind:'num',
-      left:'<p>Your last shot: the cow left the sling at <b>'+num(v)+' m/s</b>, <b>'+th+'°</b> above the horizontal.</p><p>Pretend the field is flat, so the cow comes back down to the height it was launched from, and ignore air resistance (and the cow’s complaints).</p>'+
+      left:'<p>Your last shot: the cow left the sling at <b>'+num(v)+' m/s</b>, <b>'+th+'°</b> above the horizontal.</p><p>Pretend the field is flat, so the cow comes back down to the height it was launched from, and ignore air resistance and wind (and the cow’s complaints).</p>'+
         launchSk({kind:'a',v:v,th:th,h:0,vx:v*Math.cos(th*D2),vy:v*Math.sin(th*D2),tf:2*v*Math.sin(th*D2)/g,R:v*v*Math.sin(2*th*D2)/g,H:Math.pow(v*Math.sin(th*D2),2)/(2*g)}),
       prompt:{time:'How long is your cow in the air?',range:'How far (horizontally) does your cow travel?',height:'How high above the launch point does your cow go?'}[what],
       val:r.val,unit:r.unit,steps:r.steps,diag:r.diag,tex:r.tex,hint:'Split the launch velocity into horizontal and vertical parts. The vertical part decides the time; the horizontal part is constant.'};
@@ -1970,6 +1970,8 @@ body:not(.mode-board) .board{display:none}
   function finish(ok,first){
     res.tries=ok?(first?1:2):0;
     $('qIdTag').hidden=false;   // shown only once it's answered, so it can't be looked up first
+    // multiplayer (onAnswer is set only there): say where the button goes, so nobody waits out the clock on the solution
+    $('qDone').textContent=window.SSQ.onAnswer?'Continue to your shot →':'Continue';
     $('qDone').hidden=false;$('qDone').focus();
     var oa=window.SSQ.onAnswer;window.SSQ.onAnswer=null;if(oa) oa(res);   // multiplayer: credit it now and pause the clock while the solution is read
     $('qDone').onclick=function(){$('qwrap').hidden=true;var r=res;q=null;if(done) done(r);};
@@ -2489,14 +2491,20 @@ body:not(.mode-board) .board{display:none}
   var MP_PADS={2:[10,90],3:[10,50,90],4:[10,37,63,90]},MP_COL=['#2f62e0','#d9472b','#22955d','#8e4cc9'],MP_NAMES=['Blue','Red','Green','Purple'];
   /* A hit on another tank (Richard, 12/4): points = accuracy × (1 + H / HIGH), to one decimal. Accuracy is 10 on the
      middle of the tank, falling evenly to 3 at 2.25 m from it (the solo bands, made smooth); H is the arc's peak height
-     above the release point, uy² / 2g, so a lob 20 m high doubles the points. H counts up to HIGH_CAP = 15 m (×1.75 at
-     most; Richard 12/4, after the balance review: at 30 m every hit was inflated and in Aim a lob cost no accuracy),
-     so accuracy matters more than height. A hit tank is knocked back KNOCK m from the blast (within its zone), so the
+     above the release point, uy² / 2g. Every metre counts, up to the highest arc the sling can throw (Richard 12/7:
+     40 m/s straight up is 80 m), so HIGH = 80 m: the 80 m moonshot doubles a hit (at most 20 points) and the usual
+     ~12 m arc over a hill gives ×1.15. (Before: H/20 counted up to 15 m, ×1.75 at most, which paid every arc over a
+     hill nearly the same; dividing by 80 keeps hits from swamping the questions while rewarding height all the way.) A hit tank is knocked back KNOCK m from the blast (within its zone), so the
      same shot doesn't land twice on a tank that doesn't move. */
-  var HIGH=20,HIGH_CAP=15,KNOCK=3;
+  var HIGH=80,KNOCK=3;   // HIGH = the highest possible arc, (40 m/s)² / 2g
   function accPts(d){return 3+7*Math.max(0,1-d/2.25);}
   function r1p(x){return Math.round(x*10)/10;}
   var KO={win:10,lost:0},TURN_SEC=180,MP_SEED=+((location.search.match(/[?&]seed=(\d+)/)||[])[1]||0);   // ?seed= fixes the field (tests; rooms will share one)
+  /* Random wind (multiplayer only, Richard 12/7; off by default): a steady horizontal push on the cow in flight, so a
+     constant horizontal acceleration `wind` (m/s/s, + is to the right), drawn from the match's seed at the start of
+     every turn (−3 to +3 in steps of 0.5), the same on every device. Solo Play has none (its bonus question is about
+     your own shot with no wind). ?wind=1 turns it on for hot-seat; in a room the host picks it and the room carries it. */
+  var MP_WIND=/[?&]wind=1\b/.test(location.search),wind=0;
   /* Rooms (step 2 of multiplayer-plan.md). A room is a log: {code, seed, host, players:[{pid,name}], started, n,
      events:[...]}. Every device replays the same match from the seed and the events, so only a few numbers cross
      the network per turn. An event is {i (turn index), k:'shot'|'skip', slot, x, dir, phi, v, q (question result)};
@@ -2549,8 +2557,19 @@ body:not(.mode-board) .board{display:none}
         later(cb,{ok:true,room:r});},
       leave:function(c,pid){var r=get(c);if(!r||r.started) return;r.players=r.players.filter(function(p){return p.pid!==pid;});
         if(!r.players.length){try{localStorage.removeItem(key(c));}catch(e){}return;}if(r.host===pid) r.host=r.players[0].pid;put(r);},
-      start:function(c,pid,rounds,cb){var r=get(c);if(!r||r.host!==pid||r.players.length<2) return later(cb,{ok:false});
-        r.started=true;r.n=r.players.length;r.rounds=roundsOK(rounds)||6;put(r);later(cb,{ok:true,room:r});},
+      start:function(c,pid,rounds,wind,cb){var r=get(c);if(!r||r.host!==pid||r.players.length<2) return later(cb,{ok:false});
+        r.started=true;r.n=r.players.length;r.rounds=roundsOK(rounds)||6;r.wind=!!wind;put(r);later(cb,{ok:true,room:r});},
+      rematch:function(c,pid,cb){var r=get(c),me=r&&r.players.filter(function(p){return p.pid===pid;})[0];
+        if(!r||!r.started||!me) return later(cb,{ok:false,msg:'No room with that code.'});
+        var nx=r.next&&get(r.next);
+        if(nx){if(!nx.players.some(function(p){return p.pid===pid;})){
+            if(nx.started) return later(cb,{ok:false,msg:'That rematch has already started.'});
+            if(nx.players.length>=4) return later(cb,{ok:false,msg:'That room is full (4 players).'});
+            nx.players.push({pid:pid,name:me.name});put(nx);}
+          return later(cb,{ok:true,room:nx});}
+        var c2;do{c2='';for(var i=0;i<4;i++) c2+=A[Math.floor(Math.random()*A.length)];}while(get(c2));
+        var rm={code:c2,seed:10000+Math.floor(Math.random()*90000),host:pid,players:[{pid:pid,name:me.name}],started:false,n:0,rounds:r.rounds,wind:!!r.wind,events:[],t:Date.now()};
+        put(rm);r.next=c2;put(r);later(cb,{ok:true,room:rm});},
       post:function(c,ev,cb){var r=get(c);if(!r||ev.i!==r.events.length) return later(cb||function(){},{ok:false,room:r});
         r.events.push(ev);put(r);later(cb||function(){},{ok:true});},
       watch:function(c,f){(subs[c]=subs[c]||[]).push(f);return function(){subs[c]=(subs[c]||[]).filter(function(g){return g!==f;});};},
@@ -2588,7 +2607,8 @@ body:not(.mode-board) .board{display:none}
       create:function(pid,name,cb){send({action:'mpnew',pid:pid,name:name},cb,1);},
       join:function(c,pid,name,cb){send({action:'mpjoin',code:c,pid:pid,name:name},cb,1);},
       leave:function(c,pid){req({action:'mpleave',code:c,pid:pid}).catch(function(){});delete rooms[c];},
-      start:function(c,pid,rounds,cb){send({action:'mpstart',code:c,pid:pid,rounds:rounds},cb,2);},
+      start:function(c,pid,rounds,wind,cb){send({action:'mpstart',code:c,pid:pid,rounds:rounds,wind:wind?1:0},cb,2);},
+      rematch:function(c,pid,cb){send({action:'mprematch',code:c,pid:pid},cb,2);},
       post:function(c,ev,cb){send({action:'mppost',code:c,pid:mpPid(),ev:JSON.stringify(ev)},cb||function(){},5);},   // about 1.5+3+6+12+15 s of retries
       watch:function(c,f){(subs[c]=subs[c]||[]).push(f);if(!polls[c]) polls[c]=setTimeout(function(){poll(c);},POLL_MS);
         return function(){subs[c]=(subs[c]||[]).filter(function(g){return g!==f;});};},
@@ -2719,8 +2739,8 @@ body:not(.mode-board) .board{display:none}
   }
   function newMatch(){
     ramp=null;cpuK=0;lastTries=2;matchLevel=LEVELS[level]?level:'rookie';
-    if(mpSetup){mp={n:mpSetup.n,seed:mpSetup.seed,rounds:mpSetup.rounds,deadline:0,room:mpSetup.code,me:mpSetup.me,names:mpSetup.names,ti:-1,events:mpSetup.events||[],skipSent:-1};rng=mulberry(mp.seed);}
-    else if(MPQ==='local'){mp={n:MP_N,rounds:MP_R,seed:MP_SEED||10000+Math.floor(Math.random()*90000),deadline:0,ti:-1};rng=mulberry(mp.seed);} else {mp=null;rng=Math.random;}
+    if(mpSetup){mp={n:mpSetup.n,seed:mpSetup.seed,rounds:mpSetup.rounds,wind:!!mpSetup.wind,deadline:0,room:mpSetup.code,me:mpSetup.me,names:mpSetup.names,ti:-1,events:mpSetup.events||[],skipSent:-1};rng=mulberry(mp.seed);}
+    else if(MPQ==='local'){mp={n:MP_N,rounds:MP_R,wind:MP_WIND,seed:MP_SEED||10000+Math.floor(Math.random()*90000),deadline:0,ti:-1};rng=mulberry(mp.seed);} else {mp=null;rng=Math.random;}
     TURNS=mp?mp.rounds||SOLO_TURNS:SOLO_TURNS;
     var pads=makeTerrain();
     if(mp){
@@ -2736,7 +2756,7 @@ body:not(.mode-board) .board{display:none}
     ];
     trails=[[],[]];
     }
-    over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;
+    over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;wind=0;
     stats=mp?tanks[0].stats:newStats();stats.level=matchLevel;bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
     $('flip').hidden=!mp;$('lvlWrap').hidden=!!mp;
     // who goes first comes from the seed (the same on every device in a room), not always Blue
@@ -2759,7 +2779,7 @@ body:not(.mode-board) .board{display:none}
   }
   // one step of projectile motion; returns null while flying, or where/why it stopped
   function step(p,h,plan){
-    p.vy-=G*h;p.x+=p.vx*h;p.y+=p.vy*h;p.t+=h;
+    p.vy-=G*h;p.vx+=wind*h;p.x+=p.vx*h;p.y+=p.vy*h;p.t+=h;
     var k=tankAt(p.x,p.y,p.t,p.owner);
     if(k>=0) return {x:p.x,y:p.y,tank:k};
     if(!plan&&doll&&!doll.fly&&Math.abs(p.x-doll.x)<1.2&&p.y>=th(doll.x)-0.2&&p.y<=th(doll.x)+DOLL_H) return {x:p.x,y:p.y,doll:true};
@@ -2841,7 +2861,7 @@ body:not(.mode-board) .board{display:none}
   function explode(r){
     var owner=proj.owner,foe=tanks[1-owner],me=tanks[owner],hitAny=[];
     var shot=owner===0&&proj.v?{v:proj.v,ang:proj.ang}:null;
-    if(proj.ux!==undefined){proj.trail.mm={x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:owner};lastMM=proj.trail.mm;}
+    if(proj.ux!==undefined){proj.trail.mm={x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,ax:wind,tEnd:proj.t,owner:owner};lastMM=proj.trail.mm;}
     if(owner===0){trails[0].push({pts:proj.trail,n:stats.shots.length+1});if(trails[0].length>KEEP_TRAILS) trails[0].shift();}
     else trails[1]=proj.trail;
     proj=null;
@@ -3012,6 +3032,10 @@ body:not(.mode-board) .board{display:none}
   }
 
   /* ---------- multiplayer turns (mp) ---------- */
+  function windWords(){
+    if(!mp||!mp.wind) return '';
+    return wind?' Wind: it gives the cow a horizontal acceleration of '+Math.abs(wind).toFixed(1)+' m/s/s to the '+(wind>0?'right':'left')+'.':' No wind this turn.';
+  }
   function mpTurn(){
     var t=tanks[shooter],id=++turnId;
     if(mode!=='play'){phase='idle';sync();return;}
@@ -3027,17 +3051,18 @@ body:not(.mode-board) .board{display:none}
     marker=t.marker!==undefined?t.marker:t.dir>0?-45*DEG:-135*DEG;
     mp.deadline=Date.now()+TURN_SEC*1000;
     var newDoll=shooter===mp.first&&maybeDoll();
+    wind=mp.wind?Math.round((rng()*6-3)*2)/2:0;var wtxt=windWords();
     say(t.name+'’s turn (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' '+t.name+' is back, with a shield until its next turn.':'')+
-      (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':''));
+      (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':'')+wtxt);
     sync();
     // someone else's turn, or one of mine the room already has (back after a reload): wait for the shot from the room
     if(mp.room&&(shooter!==mp.me||mp.events[mp.ti])){
       phase='wait';rdDock(true);say(t.name+'’s turn (round '+turnNo+' of '+TURNS+').'+(back?' '+t.name+' is back, with a shield until its next turn.':'')+
-        (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':''));sync();mpPump();return;}
+        (newDoll?' An Einstein doll has wandered onto the field: hit it for +'+PTS.doll+'!':'')+wtxt);sync();mpPump();return;}
     if(mp.room) rdDock(false);
-    if(mp.room) say('Your turn, '+t.name+' (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' You are back, with a shield.':''));
+    if(mp.room) say('Your turn, '+t.name+' (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' You are back, with a shield.':'')+wtxt);
     if(TEST){shotMode=testFire==='preview'?'aim':testFire;preview=testFire==='preview';phase='aim';
-      say('Test mode: '+t.name+'’s shot, round '+turnNo+' of '+TURNS+'.'+(back?' Back with a shield.':''));sync();return;}
+      say('Test mode: '+t.name+'’s shot, round '+turnNo+' of '+TURNS+'.'+(back?' Back with a shield.':'')+wtxt);sync();return;}
     setTimeout(function(){
       if(id!==turnId||mode!=='play'||phase!=='question') return;
       // credited the moment it's answered, so a time-up while reading the solution still counts the question
@@ -3133,18 +3158,18 @@ body:not(.mode-board) .board{display:none}
       '<div class="row"><button class="btn" id="mpRoom">Make or join a room</button></div></div>'+
       '<div class="mpopt"><h3>Take turns on one device</h3><div class="hint">Pass the laptop: each tank answers its own question. These answers aren’t saved to anyone’s progress.</div>'+
       '<div class="row"><label class="label" for="mpN">Tanks</label><select id="mpN">'+[2,3,4].map(function(k){return '<option'+(k===n?' selected':'')+'>'+k+'</option>';}).join('')+'</select>'+
-      '<label class="label" for="mpR">Rounds</label><select id="mpR">'+roundOpts(n,r)+'</select><button class="btn" id="mpLocal">Start</button></div></div>'+
+      '<label class="label" for="mpR">Rounds</label><select id="mpR">'+roundOpts(n,r)+'</select><label class="hint"><input type="checkbox" id="mpW"'+(MP_WIND?' checked':'')+'> Random wind</label><button class="btn" id="mpLocal">Start</button></div></div>'+
       '<div class="row"><button class="btn ghost" id="mpBack">Back to the menu</button></div>';
     $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Multiplayer');
     $('mpN').onchange=function(){n=+this.value;if(!picked) r=roundsFor(n);$('mpR').innerHTML=roundOpts(n,r);};
     $('mpR').onchange=function(){r=+this.value;picked=true;};
-    $('mpLocal').onclick=function(){MP_N=n;MP_R=r;MPQ='local';$('endwrap').hidden=true;enterMode('play');};
+    $('mpLocal').onclick=function(){MP_N=n;MP_R=r;MP_WIND=$('mpW').checked;MPQ='local';$('endwrap').hidden=true;enterMode('play');};
     $('mpRoom').onclick=function(){MPQ='room';setUrl('?mp=room');mpLobby();};
     $('mpBack').onclick=function(){$('endwrap').hidden=true;showMenu();};
     $('mpRoom').focus();
   }
   /* ---------- the lobby: a name, then New room or Join with a code; the host picks the rounds and starts ---------- */
-  var lobby={code:null,unwatch:null,rounds:0};
+  var lobby={code:null,unwatch:null,rounds:0,wind:false};
   function mpName(){var p=SSLB.on()&&SSLB.player(),k='ssmp.name',v;try{v=sessionStorage.getItem(k);}catch(e){}return v||(p?p.name:'');}
   function mpLobby(msg){
     mode=null;MPQ='room';$('menu').hidden=true;$('qwrap').hidden=true;
@@ -3186,25 +3211,26 @@ body:not(.mode-board) .board{display:none}
     var rr=lobby.rounds||roundsFor(np),sel=$('mpRounds');if(sel&&host) rr=+sel.value;
     $('endcard').innerHTML='<h2>Room <span style="letter-spacing:.15em">'+r.code+'</span></h2><div class="hint">Others join with this code.</div>'+
       '<table class="shots">'+r.players.map(function(p,i){return '<tr><td><b style="color:'+MP_COL[i]+'">■ '+esc(p.name)+'</b>'+(p.pid===pid?' (you)':'')+(p.pid===r.host?' · host':'')+'</td></tr>';}).join('')+'</table>'+
-      (host?'<div class="row"><label class="label" for="mpRounds">Rounds</label><select id="mpRounds">'+roundOpts(np,rr)+'</select></div>':'')+
+      (host?'<div class="row"><label class="label" for="mpRounds">Rounds</label><select id="mpRounds">'+roundOpts(np,rr)+'</select><label class="hint"><input type="checkbox" id="mpWind"'+(lobby.wind?' checked':'')+'> Random wind</label></div>':'')+
       '<div class="row">'+(host?'<button class="btn" id="mpStart"'+(r.players.length<2?' disabled':'')+'>Start with '+r.players.length+' player'+(r.players.length===1?'':'s')+'</button>':'<span class="hint">Waiting for '+esc(hn||'the host')+' to start…</span>')+
       '<button class="btn ghost" id="mpLeave">Leave</button></div><div class="hint" id="mpMsg" role="status">'+(host&&r.players.length<2?'Waiting for at least one more player.':'')+'</div>';
     $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Room '+r.code);
     if($('mpRounds')) $('mpRounds').onchange=function(){lobby.rounds=+this.value;};
+    if($('mpWind')) $('mpWind').onchange=function(){lobby.wind=this.checked;};
     if($('mpStart')) $('mpStart').onclick=function(){var b=this;b.disabled=true;
-      MPNET.start(r.code,pid,+$('mpRounds').value,function(res){if(!res.ok){b.disabled=false;$('mpMsg').textContent=res.msg||'Couldn’t start.';return;}if(res.room) mpRoomChanged(res.room);});};
+      MPNET.start(r.code,pid,+$('mpRounds').value,$('mpWind').checked,function(res){if(!res.ok){b.disabled=false;$('mpMsg').textContent=res.msg||'Couldn’t start.';return;}if(res.room) mpRoomChanged(res.room);});};
     $('mpLeave').onclick=function(){MPNET.leave(r.code,pid);if(lobby.unwatch) lobby.unwatch();lobby.code=null;mpSaved(null);mpLobby('');};
   }
   function mpBegin(r,me){
     if(mp&&mp.room===r.code) return;
-    mpSetup={n:r.n,seed:r.seed,rounds:roundsOK(r.rounds)||6,code:r.code,me:me,events:r.events,names:r.players.slice(0,r.n).map(function(p){return p.name;})};
+    mpSetup={n:r.n,seed:r.seed,rounds:roundsOK(r.rounds)||6,code:r.code,me:me,events:r.events,wind:!!r.wind,names:r.players.slice(0,r.n).map(function(p){return p.name;})};
     $('endwrap').hidden=true;$('menu').hidden=true;mode='play';setUrl('?mp=room');fit();newMatch();
     mpPump();
   }
   function mpExplode(r){
     var owner=proj.owner,me=tanks[owner],st=me.stats,hit=[],msgs=[],res='';
-    var shot=proj.v?{v:proj.v,ang:proj.ang}:null,Hpk=proj.uy>0?proj.uy*proj.uy/(2*G):0,hf=1+Math.min(Hpk,HIGH_CAP)/HIGH;
-    if(proj.ux!==undefined){proj.trail.mm={x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,tEnd:proj.t,owner:owner};lastMM=proj.trail.mm;}
+    var shot=proj.v?{v:proj.v,ang:proj.ang}:null,Hpk=proj.uy>0?proj.uy*proj.uy/(2*G):0,hf=1+Hpk/HIGH;
+    if(proj.ux!==undefined){proj.trail.mm={x0:proj.x0,y0:proj.y0,ux:proj.ux,uy:proj.uy,ax:wind,tEnd:proj.t,owner:owner};lastMM=proj.trail.mm;}
     trails[owner]=[{pts:proj.trail,n:me.shots}];
     proj=null;
     if(!r.out){
@@ -3223,7 +3249,7 @@ body:not(.mode-board) .board{display:none}
         var dc=Math.abs(r.x-k.x),band=hitPoints(dc),ac=r1p(accPts(dc)),pts=r1p(ac*hf);
         st.hits++;st.hitPts=r1p(st.hitPts+pts);st.score=r1p(st.score+pts);
         pops.push({x:r.x,y:r.y+1,text:'+'+pts,big:pts>=15,t:0,c:me.color});
-        msgs.push(band[2]+' '+me.name+' hit '+k.name+', '+dc.toFixed(1)+' m from the middle, on an arc '+Math.round(Hpk)+' m high'+(Hpk>HIGH_CAP?' (counts as '+HIGH_CAP+' m)':'')+': '+ac+' × '+hf.toFixed(2)+' = +'+pts+'.');
+        msgs.push(band[2]+' '+me.name+' hit '+k.name+', '+dc.toFixed(1)+' m from the middle, on an arc '+Math.round(Hpk)+' m high: '+ac+' × '+hf.toFixed(2)+' = +'+pts+'.');
         res=(res?res+'; ':'')+'Hit '+k.name+' (+'+pts+')';
       } else {msgs.push(me.name+' hit its own tank!');res=(res?res+'; ':'')+'Hit own tank';}
       if(k.hp<=0){
@@ -3277,30 +3303,109 @@ body:not(.mode-board) .board{display:none}
   function mpRank(){
     return tanks.map(function(t,i){return {t:t,i:i};}).sort(function(a,b){return b.t.stats.score-a.t.stats.score||b.t.stats.hits-a.t.stats.hits||a.i-b.i;});
   }
+  /* The bonus question (Richard 12/7, multiplayer too): after the last round each player gets the PMPM question about
+     their own last shot launched 10°–80° above the horizontal (the same one as solo), worth MP_BONUS points: +10 for
+     right on the first try, +5 on the second (added, not a multiplier as in solo, so it can't swamp a close match).
+     Hot-seat: the tanks answer in turn, from the one that shot first. In a room each device answers its own and posts a
+     {k:'bonus', slot, q} event after the last turn; every device counts a bonus only once it is in the room, so all
+     end cards agree, and the end card keeps watching the room until every bonus is in. */
+  var MP_BONUS={1:10,2:5,0:0};
+  function bonusShot(t){if(TEST) return null;return t.stats.shots.filter(function(x){return x.v&&x.ang>=10&&x.ang<=80;}).pop();}
+  function bonusSeed(s){return Math.round(s.v*10)*1000+Math.round(s.ang);}
+  function mpBonusApply(slot,q){
+    var t=tanks[slot];if(!t||t.stats.bonus) return;
+    var pts=MP_BONUS[q.tries]||0;t.stats.bonus={tries:q.tries,pts:pts};t.stats.score=r1p(t.stats.score+pts);
+    if(q.id) (t.stats.ids=t.stats.ids||[]).push(q.id);
+  }
+  function mpStandings(){
+    var rk=mpRank(),top=rk.filter(function(x){return x.t.stats.score===rk[0].t.stats.score;});
+    over=top.length>1?'A tie: '+top.map(function(x){return x.t.name;}).join(' and ')+'!':rk[0].t.name+' wins!';
+  }
+  // still to come: tanks with a shot to ask about and no bonus counted yet
+  function mpBonusPending(){return tanks.filter(function(t){return bonusShot(t)&&!t.stats.bonus;});}
   function mpFinish(){
     rdDock(false);
-    if(mp.room){if(lobby.unwatch){lobby.unwatch();lobby.unwatch=null;}mpSaved(null);}   // the match is over: stop polling the room
-    turnNo=TURNS;var rk=mpRank(),top=rk.filter(function(x){return x.t.stats.score===rk[0].t.stats.score;});
-    over=top.length>1?'A tie: '+top.map(function(x){return x.t.name;}).join(' and ')+'!':rk[0].t.name+' wins!';
-    phase='over';say(over);sync();
-    setTimeout(function(){if(phase==='over'&&mp) mpShowEnd();},900);
+    if(mp.room){if(lobby.unwatch){lobby.unwatch();lobby.unwatch=null;}mpSaved(null);}   // the match is over: the turns' polling stops
+    turnNo=TURNS;phase='over';mpStandings();
+    var pend=mpBonusPending().length;
+    say(pend?'That was the last round. Now the bonus question'+(mp.room||pend===1?'':'s')+' (+'+MP_BONUS[1]+' first try, +'+MP_BONUS[2]+' second), then the results.':over);sync();
+    var id=matchId;
+    setTimeout(function(){if(phase==='over'&&mp&&id===matchId) mpBonuses();},900);
+  }
+  function mpBonuses(){
+    var id=matchId;window.SSQ.onAnswer=null;
+    if(!mp.room){   // hot-seat: each tank in turn, starting from the one that shot first
+      var order=[];for(var k=0;k<mp.n;k++) order.push((mp.first+k)%mp.n);
+      (function next(j){
+        if(!mp||id!==matchId) return;
+        while(j<order.length&&!bonusShot(tanks[order[j]])) j++;
+        if(j>=order.length){mpStandings();say(over);sync();mpShowEnd();return;}
+        var i=order[j],t=tanks[i];
+        say('Bonus question for '+t.name+', about '+t.name+'’s last shot: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
+        window.SSQ.open('shot.P',function(r){if(!mp||id!==matchId) return;mpBonusApply(i,r);sync();next(j+1);},bonusSeed(bonusShot(t)));
+      })(0);
+      return;
+    }
+    // a room: watch it for everyone's bonuses (and a rematch), answer my own, then the end card
+    var room=mp.room,me=mp.me,s=bonusShot(tanks[me]);
+    mp.endStop=MPNET.watch(room,mpEndRoom);mpEndRoom(MPNET.get(room));
+    if(!s){mpShowEnd();return;}
+    say('Your bonus question, about your last shot: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
+    window.SSQ.open('shot.P',function(r){
+      if(!mp||id!==matchId) return;
+      mp.myBonus={model:r.model,tries:r.tries,type:r.type,id:r.id};mpPostBonus(room,me,mp.myBonus,0);mpShowEnd();
+    },bonusSeed(s));
+  }
+  function mpPostBonus(room,me,q,k){
+    var r=MPNET.get(room),nt=mp?mp.n*TURNS:0;if(!r||!mp||mp.room!==room) return;
+    if(r.events.slice(nt).some(function(e){return e.slot===me;})) return;
+    MPNET.post(room,{i:Math.max(r.events.length,nt),k:'bonus',slot:me,q:q},function(res){
+      if(res&&res.ok) return;
+      if(k<6) setTimeout(function(){mpPostBonus(room,me,q,k+1);},500+Math.random()*700);   // someone else's bonus took that place: try the next
+      else if($('endBonusMsg')) $('endBonusMsg').textContent='Your bonus didn’t reach the room'+(/switched on|Unknown|not open/.test(res&&res.msg||'')?' (the game server needs its update).':'.');
+    });
+  }
+  // the room changed after the match: count the bonuses that are in, and show a rematch if one is open
+  function mpEndRoom(r){
+    if(!r||!mp||mp.room!==r.code) return;
+    var nt=mp.n*TURNS;r.events.slice(nt).forEach(function(e){if(e.k==='bonus'&&e.q) mpBonusApply(e.slot,e.q);});
+    mpStandings();
+    if($('mpEndTbl')){$('mpEndH').textContent=mpBonusPending().length?'Waiting for bonus questions…':over;$('mpEndTbl').innerHTML=mpEndTable();}
+    if(r.next&&$('endRe')){$('endRe').textContent='Join the rematch';$('endReMsg').textContent='A rematch room is open ('+r.next+'). Join it to play again.';}
+  }
+  function mpEndTable(){
+    var rk=mpRank();
+    return '<table class="shots"><tr><th></th><th>Tank</th><th>Points</th><th>Hits</th><th>KOs</th><th>First try</th><th>Knocked out</th><th>Bonus</th></tr>'+
+      rk.map(function(x){var st=x.t.stats,place=1+rk.filter(function(y){return y.t.stats.score>st.score;}).length,b=st.bonus;
+        var bt=b?(b.tries===1?'+'+b.pts+' (first try)':b.tries===2?'+'+b.pts+' (second try)':'0 (missed)'):bonusShot(x.t)?(mp.room&&x.i===mp.me&&mp.myBonus?'sending…':'answering…'):'– (no shot 10°–80°)';
+        return '<tr><td>'+place+'</td><td><b style="color:'+x.t.color+'">■ '+esc(x.t.name)+(mp.room&&x.i===mp.me?' (you)':'')+'</b></td><td><b>'+st.score+'</b></td><td>'+st.hits+'</td><td>'+st.kos+'</td><td>'+st.first+' of '+st.n+'</td><td>'+st.kod+'</td><td>'+bt+'</td></tr>';}).join('')+'</table>';
   }
   function mpShowEnd(){
-    var rk=mpRank();
-    $('endcard').innerHTML='<h2>'+over+'</h2><div>'+TURNS+' round'+(TURNS>1?'s':'')+' · '+mp.n+' tanks</div>'+
-      '<table class="shots"><tr><th></th><th>Tank</th><th>Points</th><th>Hits</th><th>KOs</th><th>First try</th><th>Knocked out</th></tr>'+
-      rk.map(function(x){var st=x.t.stats,place=1+rk.filter(function(y){return y.t.stats.score>st.score;}).length;return '<tr><td>'+place+'</td><td><b style="color:'+x.t.color+'">■ '+esc(x.t.name)+(mp.room&&x.i===mp.me?' (you)':'')+'</b></td><td><b>'+st.score+'</b></td><td>'+st.hits+'</td><td>'+st.kos+'</td><td>'+st.first+' of '+st.n+'</td><td>'+st.kod+'</td></tr>';}).join('')+'</table>'+
-      '<div class="row">'+(mp.room?'<button class="btn" id="endAgain">New room</button>':'<button class="btn" id="endAgain">Play again</button>')+'<button class="btn ghost" id="endMenu">Change mode</button></div>'+
+    var rk=mpRank(),wait=mpBonusPending().length;
+    $('endcard').innerHTML='<h2 id="mpEndH">'+(wait?'Waiting for bonus questions…':over)+'</h2><div>'+TURNS+' round'+(TURNS>1?'s':'')+' · '+mp.n+' tanks</div>'+
+      '<div id="mpEndTbl">'+mpEndTable()+'</div><div class="hint" id="endBonusMsg" role="status"></div>'+
+      '<div class="row">'+(mp.room?'<button class="btn" id="endRe">Rematch</button><button class="btn ghost" id="endAgain">New room</button>':'<button class="btn" id="endAgain">Rematch</button>')+'<button class="btn ghost" id="endMenu">Change mode</button></div>'+
+      (mp.room?'<div class="hint" id="endReMsg" role="status">Rematch makes a new room with the same rounds'+(mp.wind?' and wind':'')+'; the others get a button to join it.</div>':'')+
       '<details><summary>Every shot</summary>'+rk.map(function(x){return '<div class="label">'+esc(x.t.name)+'</div><table class="shots"><tr><th>#</th><th>Speed</th><th>Launch angle</th><th>Result</th></tr>'+
         x.t.stats.shots.map(function(q,i){return '<tr><td>'+(i+1)+'</td><td>'+(q.v?q.v.toFixed(1)+' m/s':'–')+'</td><td>'+(q.v?Math.round(q.ang)+'°':'–')+'</td><td>'+q.res+'</td></tr>';}).join('')+'</table>';}).join('')+
       (mp.room&&rd.n?'<div class="hint">Your quick review while you waited: '+rd.right+' of '+rd.n+' right.</div>':'')+
-      '<div class="hint">A hit scores accuracy × (1 + H / '+HIGH+' m): accuracy 10 on the middle of the tank down to 3 at 2.25 m away; H = the arc’s height above the release point, counted up to '+HIGH_CAP+' m. A hit tank is knocked back '+KNOCK+' m. A knockout: +'+KO.win+'. Questions: '+(MPPTS.model+MPPTS.first)+' for right on the first try, '+(MPPTS.model+MPPTS.second)+' on the second (with the right model).</div>'+
+      '<div class="hint">A hit scores accuracy × (1 + H / '+HIGH+' m): accuracy 10 on the middle of the tank down to 3 at 2.25 m away; H = the arc’s height above the release point (the highest possible, straight up at 40 m/s, is 80 m, which doubles a hit). A hit tank is knocked back '+KNOCK+' m. A knockout: +'+KO.win+'. Questions: '+(MPPTS.model+MPPTS.first)+' for right on the first try, '+(MPPTS.model+MPPTS.second)+' on the second (with the right model). Bonus question about your own last shot: +'+MP_BONUS[1]+' first try, +'+MP_BONUS[2]+' second.</div>'+
       '<div class="hint">Field seed '+mp.seed+(mp.room?', room '+mp.room+'.':'. Hot-seat practice: these answers are not saved to anyone’s progress.')+'</div></details>';
-    $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Match over');$('endAgain').focus();
-    $('endAgain').onclick=function(){$('endwrap').hidden=true;if(mp.room){mpLeaveRoom();mpLobby();} else newMatch();};
-    $('endMenu').onclick=function(){$('endwrap').hidden=true;if(mp.room) mpLeaveRoom();showMenu();};
+    $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Match over');(mp.room?$('endRe'):$('endAgain')).focus();
+    function stopRe(){if(mp&&mp.endStop){mp.endStop();mp.endStop=null;}}
+    $('endAgain').onclick=function(){stopRe();$('endwrap').hidden=true;if(mp.room){mpLeaveRoom();mpLobby();} else newMatch();};
+    $('endMenu').onclick=function(){stopRe();$('endwrap').hidden=true;if(mp.room) mpLeaveRoom();showMenu();};
+    if(mp.room){
+      /* Rematch (12/7): the first to press it makes a new room with the same rounds and wind and leaves its code on this
+         room; the end card keeps watching this room (mpEndRoom), so everyone else's button turns into "Join the rematch". */
+      var room=mp.room;mpEndRoom(MPNET.get(room));
+      $('endRe').onclick=function(){var b=this;b.disabled=true;$('endReMsg').textContent=MPNET.server?'Connecting…':'';
+        MPNET.rematch(room,mpPid(),function(res){
+          if(!res.ok){b.disabled=false;$('endReMsg').textContent=/switched on|Unknown/.test(res.msg||'')?'Rematch needs the game server’s update. Use New room for now.':(res.msg||'Couldn’t start a rematch.');return;}
+          stopRe();lobby.rounds=TURNS;lobby.wind=!!mp.wind;mpLeaveRoom();mode=null;MPQ='room';setUrl('?mp=room');mpEnter(res.room);});};
+    }
   }
-  function mpLeaveRoom(){rdDock(false);rd={q:null,done:false,n:0,right:0,min:false};if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSaved(null);mpSetup=null;mp=null;}
+  function mpLeaveRoom(){if(mp&&mp.endStop){mp.endStop();mp.endStop=null;}rdDock(false);rd={q:null,done:false,n:0,right:0,min:false};if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSaved(null);mpSetup=null;mp=null;}
 
   /* ---------- update ---------- */
   function update(dt){
@@ -3400,7 +3505,7 @@ body:not(.mode-board) .board{display:none}
     if(mm){ctx.setLineDash([]);ctx.globalAlpha=proj?0.32:0.22;
       // the time grid is shifted so one cow sits exactly at the peak (t = uy/g): still equal time steps, just a different start
       var tp=mm.uy/G,t1=tp>0?tp%MM_DT:MM_DT;if(t1<0.05) t1+=MM_DT;   // no cow right at the release point
-      for(var tt=t1;tt<mm.tEnd-1e-9;tt+=MM_DT){var X=mm.x0+mm.ux*tt,Y=mm.y0+mm.uy*tt-0.5*G*tt*tt;
+      for(var tt=t1;tt<mm.tEnd-1e-9;tt+=MM_DT){var X=mm.x0+mm.ux*tt+0.5*(mm.ax||0)*tt*tt,Y=mm.y0+mm.uy*tt-0.5*G*tt*tt;
         if(X<0||X>WW) continue;cow(px(X),py(Y),6.5,5*tt*(mm.ux<0?-1:1),mm.ux<0);}
       ctx.globalAlpha=1;}
     ctx.setLineDash([]);
@@ -3623,6 +3728,7 @@ body:not(.mode-board) .board{display:none}
       text('Round '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
       if(!over) text((mp.room&&shooter===mp.me?'Your':t.name+'’s')+(phase==='question'||phase==='wait'?' turn':' shot')+(extra?' · finishing up':(phase==='question'||phase==='aim'||phase==='wait')?' · '+Math.floor(left/60)+':'+('0'+left%60).slice(-2):''),x,y+22,14,t.color,'right',true);
       mpRank().forEach(function(q,j){text(q.t.name+' '+q.t.stats.score+(q.t.out?' (out)':q.t.shield?' (shield)':''),x,y+46+j*20,14,q.t.color,'right',true,col.floor);});
+      if(mp.wind) text(wind?'Wind: a = '+Math.abs(wind).toFixed(1)+' m/s/s '+(wind>0?'→':'←'):'Wind: calm',x,y+50+tanks.length*20,14,col.acc,'right',true,col.floor);
       return;
     }
     text('Turn '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
@@ -3698,7 +3804,7 @@ body:not(.mode-board) .board{display:none}
     if(TEST) q=(q?q+'&':'?')+'test';
     if(/[?&]notex\b/.test(location.search)) q=(q?q+'&':'?')+'notex';
     var tn=location.search.match(/[?&](mpnet=[^&]+|net=local)\b/);if(tn) q=(q?q+'&':'?')+tn[1];   // rooms on a localhost test server, or between tabs
-    if(MPQ==='local'&&/mode=play/.test(q)) q+='&mp=local&n='+MP_N+'&rounds='+MP_R;
+    if(MPQ==='local'&&/mode=play/.test(q)) q+='&mp=local&n='+MP_N+'&rounds='+MP_R+(MP_WIND?'&wind=1':'');
     try{history.replaceState(null,'',location.pathname+q);}catch(e){}
   }   // not allowed from file:/data: previews
   function showMenu(){

@@ -26,8 +26,11 @@
  *   mpnew    pid, name              -> a new room with a 4-letter code
  *   mpjoin   code, pid, name        -> join it before the match starts
  *   mpleave  code, pid              -> leave it before the match starts
- *   mpstart  code, pid, rounds      -> the host starts the match with the players in the room
- *   mppost   code, pid, ev          -> add one turn's event (a shot or a skipped turn); the first one for a turn wins
+ *   mpstart  code, pid, rounds, wind -> the host starts the match with the players in the room (wind 1 = random wind)
+ *   mprematch code, pid             -> after a match: a new room with the same rounds and wind (or join the one
+ *                                      another player already made; its code is left on the old room as `next`)
+ *   mppost   code, pid, ev          -> add one turn's event (a shot or a skipped turn); the first one for a turn wins;
+ *                                      after the last turn, each player's own bonus-question result (k 'bonus')
  *   mpget    code, ver              -> the room (or {same:true} if it hasn't changed since version ver)
  * Nothing about students is returned without the right class code.
  */
@@ -266,15 +269,26 @@ function stripF_(list, myId) {
 var ROOM_SEC = 21600, ROOM_A = 'BCDFGHJKLMNPQRSTVWXZ', ROUNDS = [1, 2, 3, 4, 5, 6];
 function roomGet_(c) { var v = CacheService.getScriptCache().get('mp_' + c); return v ? JSON.parse(v) : null; }
 function roomPut_(r) { r.ver = (r.ver || 0) + 1; CacheService.getScriptCache().put('mp_' + r.code, JSON.stringify(r), ROOM_SEC); }
+function newCode_() {
+  var code, tries = 0;
+  do { code = ''; for (var k = 0; k < 4; k++) code += ROOM_A[Math.floor(Math.random() * ROOM_A.length)]; } while (roomGet_(code) && ++tries < 20);
+  return code;
+}
 function code_(v) { var s = String(v || '').trim().toUpperCase(); return /^[A-Z]{4}$/.test(s) ? s : null; }
 function pid_(v) { var s = String(v || ''); return /^p[a-z0-9]{4,12}$/.test(s) ? s : null; }
 function pname_(v) { return String(v || '').replace(/[<>&"=]/g, '').trim().slice(0, 16); }
 function num_(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
 // one turn's event, in the exact shape the game sends, or null
-function event_(r, raw) {
+function event_(r, raw, pid) {
   var e; try { e = JSON.parse(String(raw || '')); } catch (x) { return null; }
-  if (!e || typeof e !== 'object' || e.i !== r.events.length || e.i >= r.n * r.rounds) return null;
-  if (!(e.slot === Math.floor(e.slot) && e.slot >= 0 && e.slot < r.n) || (e.k !== 'shot' && e.k !== 'skip')) return null;
+  var nt = r.n * r.rounds;
+  if (!e || typeof e !== 'object' || e.i !== r.events.length) return null;
+  if (!(e.slot === Math.floor(e.slot) && e.slot >= 0 && e.slot < r.n)) return null;
+  // after the last turn: one bonus question result per player (12/7), sent by that player only
+  if (e.k === 'bonus') {
+    if (e.i < nt || e.i >= nt + r.n || !r.players[e.slot] || r.players[e.slot].pid !== pid || !e.q) return null;
+    if (r.events.slice(nt).some(function (x) { return x.slot === e.slot; })) return null;
+  } else if (e.i >= nt || (e.k !== 'shot' && e.k !== 'skip')) return null;
   var out = { i: e.i, k: e.k, slot: e.slot };
   if (e.k === 'shot') {
     if (!num_(e.x, 0, 100) || (e.dir !== 1 && e.dir !== -1) || !num_(e.phi, -7, 7) || !num_(e.v, 0, 45)) return null;
@@ -300,8 +314,7 @@ function room_(p) {
   try {
     if (a === 'mpnew') {
       var name = pname_(p.name); if (!name) return { ok: false, error: 'Type your name first.' };
-      var code, tries = 0;
-      do { code = ''; for (var k = 0; k < 4; k++) code += ROOM_A[Math.floor(Math.random() * ROOM_A.length)]; } while (roomGet_(code) && ++tries < 20);
+      var code = newCode_();
       var nr = { code: code, seed: 10000 + Math.floor(Math.random() * 90000), host: pid, players: [{ pid: pid, name: name }],
                  started: false, n: 0, rounds: 6, events: [], t: Date.now(), ver: 0 };
       roomPut_(nr);
@@ -329,8 +342,28 @@ function room_(p) {
     }
     if (a === 'mpstart') {
       if (r.host !== pid || r.players.length < 2) return { ok: false, error: 'Only the host can start, with 2 to 4 players.' };
-      if (!r.started) { r.started = true; r.n = r.players.length; var rd = parseInt(p.rounds, 10); r.rounds = ROUNDS.indexOf(rd) >= 0 ? rd : 6; roomPut_(r); }
+      if (!r.started) { r.started = true; r.n = r.players.length; var rd = parseInt(p.rounds, 10); r.rounds = ROUNDS.indexOf(rd) >= 0 ? rd : 6; r.wind = String(p.wind) === '1'; roomPut_(r); }
       return { ok: true, room: r };
+    }
+    // Rematch (12/7): after a match, the first player to ask makes a new room with the same rounds and wind and
+    // leaves its code on the old room (r.next), so the other devices see it; each one that asks joins that room
+    if (a === 'mprematch') {
+      if (!r.started) return { ok: false, error: 'The match has not started.' };
+      var mine = r.players.filter(function (x) { return x.pid === pid; })[0];
+      var nx = r.next && roomGet_(r.next);
+      if (nx) {
+        if (!nx.players.some(function (x) { return x.pid === pid; })) {
+          if (nx.started) return { ok: false, error: 'That rematch has already started.' };
+          if (nx.players.length >= 4) return { ok: false, error: 'That room is full (4 players).' };
+          nx.players.push({ pid: pid, name: mine.name }); roomPut_(nx);
+        }
+        return { ok: true, room: nx };
+      }
+      var rc = newCode_();
+      var rm = { code: rc, seed: 10000 + Math.floor(Math.random() * 90000), host: pid, players: [{ pid: pid, name: mine.name }],
+                 started: false, n: 0, rounds: r.rounds, wind: !!r.wind, events: [], t: Date.now(), ver: 0 };
+      roomPut_(rm); r.next = rc; roomPut_(r);
+      return { ok: true, room: rm };
     }
     if (a === 'mppost') {
       if (!r.started) return { ok: false, error: 'The match has not started.' };
@@ -341,7 +374,7 @@ function room_(p) {
         var had = r.events[e.i];
         return { ok: had.k === e.k && had.slot === e.slot && (had.k === 'skip' || had.v === e.v), room: r };
       }
-      var ev = event_(r, raw);
+      var ev = event_(r, raw, pid);
       if (!ev) return { ok: false, room: r, error: 'That turn is not open.' };
       r.events.push(ev); roomPut_(r);
       return { ok: true, room: r };
