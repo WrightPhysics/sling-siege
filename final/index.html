@@ -265,6 +265,13 @@ body:not(.mode-progress) .progress{display:none}
 .ok-t{color:var(--good)}
 .err{color:var(--acc);font-size:.92rem;min-height:1.2em;margin-top:8px}
 .linkbtn{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.q-exit{font-size:.85rem;white-space:nowrap;margin-left:12px}
+.q-id[hidden]+.q-exit{margin-left:auto}
+body.mode-practice #howTo,body.mode-progress #howTo,body.mode-board #howTo{display:none}
+.qcard.how{width:min(620px,100%)} .qcard.how h2{margin:0 0 8px}
+.how-steps{margin:0 0 14px;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;line-height:1.45}
+.how-aim{display:block;margin-top:2px}
+.how-r{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:.85em}
 .lbt{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .lbt th{text-align:left;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:2px solid var(--line)}
 .lbt td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -313,6 +320,20 @@ body:not(.mode-board) .board{display:none}
 
 <div class="qwrap" id="signwrap" hidden><div class="qcard sign" id="signcard" role="dialog" aria-modal="true" aria-label="Who is playing?"></div></div>
 <div class="rd-dock" id="rdDock" hidden aria-live="polite"></div>
+<div class="qwrap" id="howwrap" hidden><div class="qcard how" id="howcard" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+  <h2 id="howTitle">How to play</h2>
+  <ol class="how-steps">
+    <li><b>Answer the question to earn your shot.</b> How well you answer decides how you shoot:
+      right on the first try, you <b>aim</b>; right on the second try, you <b>time</b> the release; wrong twice, you time it with the sling spinning faster.</li>
+    <li><b>The sling cam</b> (top left) shows your sling up close while it spins.
+      <span class="how-aim"><b>Aim:</b> drag the red <span class="how-r">R</span> to the point where the cow should be let go (← → keys nudge it).</span>
+      <span class="how-aim"><b>Timing:</b> press <b>Release</b> (or Space) when the cow is where you want to let go.</span></li>
+    <li><b>Set the sling speed</b> with the slider under the field. More speed, faster launch.</li>
+    <li><b>Drive</b> (optional): up to 10 m with ◀ ▶ (or hold A / D) before you shoot.</li>
+    <li><b>Fire</b> (or Space). Hit the other tank: the closer to the middle of the tank, the more points. After each shot the message tells you how far off you were.</li>
+  </ol>
+  <div class="row"><button class="btn big" id="howOk">Got it</button></div>
+</div></div>
 <div class="qwrap" id="endwrap" hidden><div class="qcard end" id="endcard" role="dialog" aria-modal="true" aria-label="Match over"></div></div>
 
 <div class="app">
@@ -324,6 +345,7 @@ body:not(.mode-board) .board{display:none}
       <div class="testbar" id="testbar" hidden><b>Test mode</b> (no questions, nothing saved) · How you fire:
         <select id="testFire" aria-label="How you fire in test mode"><option value="aim">Aim</option><option value="preview">Aim with path preview</option><option value="time">Timing</option><option value="fast">Fast timing</option></select>
         <button class="btn ghost" id="testDoll">Einstein doll now</button></div>
+      <button class="modebtn" id="howTo">How to play</button>
       <button class="modebtn" id="changeMode">Change mode</button>
     </div>
     <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="Your sling tank on the left and the computer's tank on the right, across hilly ground. A sling cam at the top left shows your sling up close."></canvas></div>
@@ -1881,7 +1903,8 @@ body:not(.mode-board) .board{display:none}
     var box=$('qcard');
     box.innerHTML=
       '<div class="q-head"><span class="q-tag" id="qTag" hidden>'+TNAMES[k.type]+'</span><b>'+(q.sc?q.sc.title:q.title)+'</b>'+
-        '<span class="q-id" id="qIdTag" hidden title="Question ID: tell your teacher this if something looks wrong">ID '+q.id+'</span></div>'+
+        '<span class="q-id" id="qIdTag" hidden title="Question ID: tell your teacher this if something looks wrong">ID '+q.id+'</span>'+
+        (exitHook?'<button class="linkbtn q-exit" id="qExit">'+exitHook.label+'</button>':'')+'</div>'+
       '<div class="q-body"><div class="q-left">'+q.left+'</div><div class="q-right">'+
         '<div class="q-step" id="qModel"><div class="label">Step 1 · '+(s1.prompt||'Which model is the most useful to apply here?')+'</div>'+
           '<div class="q-models">'+fam.map(function(m){return '<button class="btn ghost" data-m="'+m+'"><b>'+MBTN[m][0]+'</b><span>'+MBTN[m][1]+'</span></button>';}).join('')+'</div>'+
@@ -1891,9 +1914,16 @@ body:not(.mode-board) .board{display:none}
           '<button class="btn" id="qDone" hidden>Continue</button></div>'+
       '</div></div>';
     $('qwrap').hidden=false;
+    if(exitHook) $('qExit').onclick=function(){exitHook.fn();};
     box.querySelectorAll('#qModel [data-m]').forEach(function(b){b.addEventListener('click',function(){pickModel(b.dataset.m);});});
     box.querySelector('#qModel [data-m]').focus();
   }
+  /* A way out of an open question (navigation review, 12/7), set by the game for the mode it is in:
+     Practice: Close (nothing is recorded); Play: Leave match (asks first). Multiplayer sets none. */
+  var exitHook=null;
+  function setExit(h){exitHook=h||null;}
+  function closeQ(){$('qwrap').hidden=true;q=null;done=null;}
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&exitHook&&exitHook.esc&&q&&!$('qwrap').hidden){e.preventDefault();exitHook.fn();}});
   function pickModel(mo){
     if(res.model!==null) return;
     var s1=q.step1||{},want=s1.ans||q.model;
@@ -2022,7 +2052,7 @@ body:not(.mode-board) .board{display:none}
     $('qSol').innerHTML=open?html:'<details><summary>Show the worked solution</summary>'+html+'</details>';
   }
   function openId(id,onDone){var p=parseId(id);if(!p) return false;open(p.skill,onDone,p.seed,p.code);return true;}
-  window.SSQ={build:function(type,code,seed){   // for sweeps in the console
+  window.SSQ={setExit:setExit,close:closeQ,build:function(type,code,seed){   // for sweeps in the console
       if(SCEN[type]){var gen=GENS.filter(function(g){return g.code===code&&g.can[type];})[0];seedState=seed;return SCEN[type](gen.f());}
       var sk=Object.keys(OWN).filter(function(k){return SKILL_BY[k].type===type&&OWN[k].code===code;})[0];seedState=seed;return OWN[sk].f(seed);},
     tex:function(t){return texRender(t);},
@@ -3594,6 +3624,7 @@ body:not(.mode-board) .board{display:none}
   function say(s){$('caption').textContent=s;}
   function sync(){
     var mine=human(shooter)&&phase==='aim';
+    if(mine&&mode==='play'&&!TEST&&$('howwrap').hidden&&!howSeen()) showHow();
     $('spd').disabled=!mine;$('flip').disabled=!mine;
     var fuel=tanks?Math.max(0,shooterTank().fuel||0):0;
     $('dL').disabled=$('dR').disabled=!mine||fuel<=0;
@@ -3629,7 +3660,16 @@ body:not(.mode-board) .board{display:none}
   $('fire').addEventListener('click',fire);
   // multiplayer: tanks in the middle may need to throw either way
   $('flip').addEventListener('click',function(){if(!mp||!human(shooter)||phase!=='aim') return;var t=tanks[shooter];t.dir=-t.dir;marker=norm(Math.PI-marker);t.marker=marker;sync();});
-  $('newMatch').addEventListener('click',newMatch);
+  /* Leaving a match that has started asks first (navigation review, 12/7: New match sits next to Fire and wiped a match
+     with one click). A match counts as started once a question has been answered or a shot taken. */
+  function inMatch(){return mode==='play'&&!!tanks&&!over&&(!!mp||turnNo>1||(stats&&stats.n>0)||phase!=='question');}
+  function okToLeave(){
+    if(!inMatch()) return true;
+    return window.confirm(mp?(mp.room?'Leave this match? Your tank’s turns will be skipped.':'End this match? It can’t be picked up again.')
+      :'End this match? Your score so far won’t be saved.');
+  }
+  function leaveToMenu(){if(!okToLeave()) return;if(mp&&mp.room) mpLeaveRoom();showMenu();}
+  $('newMatch').addEventListener('click',function(){if(okToLeave()) newMatch();});
   $('level').value=level;
   $('level').addEventListener('change',function(e){level=e.target.value;try{localStorage.setItem('ssf.level',level);}catch(x){}
     say('The computer will be '+LEVELS[level].name+' from your next match.');});
@@ -3643,13 +3683,15 @@ body:not(.mode-board) .board{display:none}
     try{history.replaceState(null,'',location.pathname+q);}catch(e){}
   }   // not allowed from file:/data: previews
   function showMenu(){
-    mode=null;matchId++;MPQ=null;$('qwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
+    mode=null;matchId++;MPQ=null;window.SSQ.setExit(null);$('qwrap').hidden=true;$('howwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
     document.body.classList.remove('mode-practice');document.body.classList.remove('mode-board');document.body.classList.remove('mode-progress');practiceQueue=[];
     $('menu').hidden=false;setUrl('');
     var c=document.querySelector('.card');if(c) c.focus();
   }
   function enterMode(m,noAuto){
     mode=m;$('menu').hidden=true;setUrl('?mode='+m);
+    window.SSQ.setExit(m==='practice'?{label:'Close',esc:true,fn:function(){window.SSQ.close();$('pNext').focus();}}
+      :m==='play'&&!MPQ?{label:'Leave match',fn:leaveToMenu}:null);
     document.body.classList.toggle('mode-practice',m==='practice');
     document.body.classList.toggle('mode-board',m==='board');
     document.body.classList.toggle('mode-progress',m==='progress');
@@ -3705,8 +3747,16 @@ body:not(.mode-board) .board{display:none}
     if(mode!=='practice') return;
     window.SSQ.open(pType==='any'?nextType():pType,function(r){record(pStats,r);logAtt(r,'practice');pShow();$('pNext').focus();});
   }
-  document.querySelectorAll('.card').forEach(function(c){c.addEventListener('click',function(){enterMode(c.dataset.mode);});});
-  $('changeMode').addEventListener('click',showMenu);
+  // Practice from the menu opens on the topic picker, not a random question (navigation review, 12/7)
+  document.querySelectorAll('.card').forEach(function(c){c.addEventListener('click',function(){enterMode(c.dataset.mode,c.dataset.mode==='practice');});});
+  $('changeMode').addEventListener('click',leaveToMenu);
+  /* How to play: the header button, and once by itself the first time you get to shoot (ssf.how) */
+  function howSeen(){try{return !!localStorage.getItem('ssf.how');}catch(e){return true;}}
+  function showHow(){$('howwrap').hidden=false;$('howOk').focus();}
+  function hideHow(){$('howwrap').hidden=true;try{localStorage.setItem('ssf.how','1');}catch(e){}}
+  $('howTo').addEventListener('click',showHow);
+  $('howOk').addEventListener('click',hideHow);
+  $('howwrap').addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();hideHow();}});
   $('pNext').addEventListener('click',practiceNext);
   function practiceId(id){
     var ok=window.SSQ.openId(id,function(r){record(pStats,r);logAtt(r,'practice');pShow();practiceQueueNext()||$('pNext').focus();});
@@ -3741,7 +3791,8 @@ body:not(.mode-board) .board{display:none}
       '<div class="row"><button class="btn" id="sFind">Find my name</button></div>'+
       '<label id="sNameL" hidden>Your name<select id="sName"></select></label>'+
       '<div class="err" id="sErr"></div>'+
-      '<div class="row"><button class="btn big" id="sGo" hidden>Start playing</button><button class="linkbtn" id="sGuest">Play without saving my score</button></div>';
+      '<div class="row"><button class="btn big" id="sGo" hidden>Start playing</button><button class="linkbtn" id="sGuest">Play without saving my score</button></div>'+
+      '<div class="row"><button class="linkbtn" id="sBack">Back to the menu</button></div>';
     $('signwrap').hidden=false;
     SSLB.call({action:'classes'}).then(function(r){
       if(!r.ok) throw new Error(r.error);
@@ -3770,6 +3821,7 @@ body:not(.mode-board) .board{display:none}
       $('signwrap').hidden=true;guest=false;showWho();then();
     };
     $('sGuest').onclick=function(){$('signwrap').hidden=true;guest=true;showWho();then();};
+    $('sBack').onclick=function(){$('signwrap').hidden=true;showMenu();};
   }
   /* Final-review board: ranked by skills mastered, then best score. It shows the top few plus your own row (never the
      whole class to everyone, so the bottom of the list isn't on show), no games-played count, and a class goal bar:
@@ -3866,8 +3918,8 @@ body:not(.mode-board) .board{display:none}
   document.addEventListener('keydown',function(e){
     if(e.metaKey||e.ctrlKey||e.altKey) return;
     var k0=e.key.toLowerCase();
-    if((k0==='a'||k0==='d')&&e.target.tagName!=='INPUT'&&$('qwrap').hidden&&$('signwrap').hidden&&mode==='play'){driveDir=k0==='a'?-1:1;return;}
-    if(!$('qwrap').hidden||!$('endwrap').hidden||!$('signwrap').hidden||!$('menu').hidden||mode!=='play') return;
+    if((k0==='a'||k0==='d')&&e.target.tagName!=='INPUT'&&$('qwrap').hidden&&$('signwrap').hidden&&$('howwrap').hidden&&mode==='play'){driveDir=k0==='a'?-1:1;return;}
+    if(!$('qwrap').hidden||!$('endwrap').hidden||!$('signwrap').hidden||!$('howwrap').hidden||!$('menu').hidden||mode!=='play') return;   // no shots or driving while a card (How to play too) is open
     if(e.key===' '){if(e.target.tagName==='INPUT') return;e.preventDefault();if(e.target.blur&&e.target.tagName==='BUTTON')e.target.blur();fire();}
     else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&canAim()&&e.target.tagName!=='INPUT'){
       e.preventDefault();var d=(e.shiftKey?5:1)*DEG;marker=norm(marker+(e.key==='ArrowLeft'?d:-d));sync();
@@ -3905,7 +3957,7 @@ body:not(.mode-board) .board{display:none}
   else if(MPQ==='room'){$('menu').hidden=true;fit();mpLobby();}
   else if(want==='mp') enterMode('mp');
   else if(MPQ) enterMode('play');
-  else if(want==='play'||want==='practice'||want==='progress'||(want==='board'&&SSLB.on())) enterMode(want); else showMenu();
+  else if(want==='play'||want==='practice'||want==='progress'||(want==='board'&&SSLB.on())) enterMode(want,want==='practice'); else showMenu();
   requestAnimationFrame(loop);
 })();
 </script>
