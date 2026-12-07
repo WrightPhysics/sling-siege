@@ -78,6 +78,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--vel);outline-of
 .tile b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile span{font-size:.78rem;color:var(--muted)}
 .tile.wide b{font-size:1rem;white-space:normal}
+/* long shot messages (multiplayer) would stretch the bar and shrink the field: 3 lines here, the full text on hover */
+.tile.wide b,.tile.wide small{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.tile.wide b{-webkit-line-clamp:3}.tile.wide small{-webkit-line-clamp:2}
 .testbar{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.9rem;color:var(--muted);padding:6px 10px;border:1px dashed var(--line);border-radius:8px;margin-top:6px}
 .testbar b{color:var(--ink)}
 .testbar select{font:inherit;padding:3px 6px}
@@ -3632,7 +3635,7 @@ body:not(.mode-board) .board{display:none}
     $('fuelOut').textContent='fuel: '+fuel.toFixed(1)+' m';
     $('vOut').textContent=vSet.toFixed(1)+' m/s';
     $('perOut').textContent='1 turn: '+(2*Math.PI*R/vSet).toFixed(2)+' s';
-    $('lastOut').textContent=last;$('lastUsed').textContent=lastUsed;
+    $('lastOut').textContent=last;$('lastUsed').textContent=lastUsed;$('lastOut').parentNode.title=lastUsed?last+' '+lastUsed:last;
     $('fire').textContent=over?'Play again':shotMode==='aim'?'Fire':'Release!';
     $('fire').disabled=!over&&!mine;
     $('scoreOut').textContent=stats?stats.score:0;
