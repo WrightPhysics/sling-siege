@@ -3479,12 +3479,28 @@ body:not(.mode-board) .board{display:none}
     }
     cow(X,Y,6.5,proj?proj.rot:0,proj&&proj.vx<0);
   }
+  // a shielded tank (back after a knockout, until its next turn): a tinted dome that pulses, plus a badge and words
+  // above the sling (Richard, 12/7: the dashed outline was hard to spot). The pulse is only drawing, on the clock.
+  function shieldPulse(){return (Math.sin(performance.now()/1000*3)+1)/2;}
+  function shieldDome(c,X,Y,r){
+    var p=shieldPulse();r+=p*6;ctx.save();ctx.fillStyle=c;ctx.strokeStyle=c;
+    ctx.globalAlpha=0.10+0.16*p;ctx.beginPath();ctx.arc(X,Y,r,Math.PI,0);ctx.closePath();ctx.fill();
+    ctx.globalAlpha=0.55+0.45*p;ctx.lineWidth=2.5+2*p;ctx.beginPath();ctx.arc(X,Y,r,Math.PI,0);ctx.stroke();ctx.restore();
+  }
+  function shieldLabel(t,c,X){
+    var p=pivot(t),by=py(p.y+R)-30;
+    ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(X-9,by-10);ctx.lineTo(X+9,by-10);ctx.lineTo(X+9,by);ctx.quadraticCurveTo(X+9,by+8,X,by+12);ctx.quadraticCurveTo(X-9,by+8,X-9,by);
+    ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    text('Shield: until its next turn',X,by+28,12,c,'center',true,col.floor);
+  }
   function drawTank(t,i){
     var c=mp?t.color:i===0?col.accent:col.cpu,X=px(t.x),Y=py(t.y),w=TW*S,h=TH*S;
     if(t.out){   // knocked out: a gray wreck until its next turn
       ctx.save();ctx.globalAlpha=0.45;rrect(X-w/2,Y-h*0.6,w,h*0.6,h*0.22);ctx.fillStyle=col.muted;ctx.fill();ctx.restore();
       text(t.name+': out',X,Y-h-8,12,col.muted,'center',true,col.floor);return;
     }
+    if(mp&&t.shield) shieldDome(c,X,Y-h*0.8,w*0.8);   // behind the tank
     // treads
     rrect(X-w/2,Y-h*0.45,w,h*0.45,h*0.22);ctx.fillStyle=col.ink;ctx.globalAlpha=0.75;ctx.fill();ctx.globalAlpha=1;
     for(var k=0;k<5;k++){ctx.fillStyle=col.floor;ctx.beginPath();ctx.arc(X-w/2+w*(k+0.5)/5,Y-h*0.22,2.2,0,7);ctx.fill();}
@@ -3501,7 +3517,7 @@ body:not(.mode-board) .board{display:none}
     if(holding) slingCow(px(s.x),py(s.y),5,t.phi,t.dir);
     if(mp){
       text((i===shooter&&!over?'▲ ':'')+t.name,X,Y+30,13,c,'center',true,col.floor);   // under the tank: the sling cam covers the sky at the left
-      if(t.shield){ctx.save();ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.setLineDash([4,4]);ctx.globalAlpha=0.8;ctx.beginPath();ctx.arc(X,Y-h*0.8,w*0.8,Math.PI,0);ctx.stroke();ctx.restore();}
+      if(t.shield) shieldLabel(t,c,X);
     }
     // health
     for(k=0;k<MAXHP;k++){
@@ -3606,7 +3622,7 @@ body:not(.mode-board) .board{display:none}
       var t=tanks[shooter],left=Math.max(0,Math.ceil(mpLeft()/1000)),extra=phase==='wait'&&mpLeft()<0;
       text('Round '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
       if(!over) text((mp.room&&shooter===mp.me?'Your':t.name+'’s')+(phase==='question'||phase==='wait'?' turn':' shot')+(extra?' · finishing up':(phase==='question'||phase==='aim'||phase==='wait')?' · '+Math.floor(left/60)+':'+('0'+left%60).slice(-2):''),x,y+22,14,t.color,'right',true);
-      mpRank().forEach(function(q,j){text(q.t.name+' '+q.t.stats.score+(q.t.out?' (out)':''),x,y+46+j*20,14,q.t.color,'right',true,col.floor);});
+      mpRank().forEach(function(q,j){text(q.t.name+' '+q.t.stats.score+(q.t.out?' (out)':q.t.shield?' (shield)':''),x,y+46+j*20,14,q.t.color,'right',true,col.floor);});
       return;
     }
     text('Turn '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
