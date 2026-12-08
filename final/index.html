@@ -59,7 +59,24 @@ h1{font-size:1.35rem;margin:0;text-wrap:balance}
 canvas{display:block;max-width:100%;max-height:100%;touch-action:none}
 .stage{flex:1}
 /* controls bar under the battlefield */
-.bar{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(130px,.8fr) minmax(150px,.9fr) minmax(160px,1fr) minmax(150px,1fr) auto;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;flex-shrink:0}
+.bar{display:grid;grid-template-columns:minmax(190px,1.2fr) minmax(120px,.75fr) minmax(220px,1.35fr) minmax(170px,1.2fr) minmax(120px,.7fr) auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;flex-shrink:0}
+/* the bar is one compact row (Richard 12/7: about half its old height, for the field): small labels, Fire with its hint beside it, short tiles */
+.bar .group{gap:3px}.bar .label{font-size:.7rem}
+.bar .label #fuelOut,.bar .label #perOut{text-transform:none;letter-spacing:0;font-weight:400}
+.bar .tile{padding:4px 9px}.bar .tile b{font-size:1.1rem}.bar .tile span{font-size:.72rem}
+.bar .tile{position:relative}
+.bar .tlab{position:absolute;top:-.62em;left:7px;padding:0 4px;background:var(--panel);font-size:.66rem!important;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;line-height:1.2;white-space:nowrap;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis}
+.bar .tile.wide,.bar .tile.score{padding-top:7px}
+/* multiplayer has no New match column: the last-shot tile takes the room, so long hit messages fit in 2 lines */
+.bar.mpbar{grid-template-columns:minmax(190px,1.1fr) minmax(150px,.8fr) minmax(220px,1.2fr) minmax(260px,2.4fr) minmax(120px,.7fr)}
+.bar.mpbar .endgrp{display:none}
+.bar .score .tlab{text-transform:none;letter-spacing:0;font-weight:400}
+.bar .drive .btn{padding:3px 12px}.bar .spdv{padding:3px 9px}
+.bar .fuel{height:6px}
+.bar .firegrp{flex-direction:row;align-items:center;gap:10px}
+.bar .firegrp .btn.big{font-size:1.15rem;padding:10px 18px;flex:none;min-width:96px}
+.bar .firegrp .hint{font-size:.8rem;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.bar .endgrp .btn{padding:4px 12px}.bar .endgrp .lvl{font-size:.8rem}.bar .endgrp .lvl select{font-size:.8rem;padding:1px 3px}
 .bar .row{display:flex;gap:10px;align-items:center}
 .bar .row input{flex:1}
 .group{display:flex;flex-direction:column;gap:8px}
@@ -80,7 +97,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--vel);outline-of
 .tile.wide b{font-size:1rem;white-space:normal}
 /* long shot messages (multiplayer) would stretch the bar and shrink the field: 3 lines here, the full text on hover */
 .tile.wide b,.tile.wide small{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.tile.wide b{-webkit-line-clamp:3}.tile.wide small{-webkit-line-clamp:2}
+.tile.wide b{-webkit-line-clamp:2}.tile.wide small{-webkit-line-clamp:1}
+.bar .tile.wide b{font-size:.9rem;line-height:1.25}.bar .tile.wide small{font-size:.8rem;margin:1px 0 0}
 .testbar{flex-basis:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.9rem;color:var(--muted);padding:6px 10px;border:1px dashed var(--line);border-radius:8px;margin-top:6px}
 .testbar b{color:var(--ink)}
 .testbar select{font:inherit;padding:3px 6px}
@@ -306,7 +324,7 @@ body:not(.mode-board) .board{display:none}
   html,body{height:auto}
   .app{height:auto}
   .floorwrap{flex:none}
-  .bar{grid-template-columns:1fr 1fr}
+  .bar,.bar.mpbar{grid-template-columns:1fr 1fr}
   .cards,.tally{grid-template-columns:1fr 1fr}
 }
 </style>
@@ -335,7 +353,7 @@ body:not(.mode-board) .board{display:none}
       How well you answer decides how you shoot: right on the first try, you <b>aim</b>; right on the second try, you <b>time</b> the release; wrong twice, you time it with the sling spinning faster.
       Three first tries in a row also show your next shot’s path.</li>
     <li><b>The sling cam</b> (top left) shows your sling up close while it spins. Watch which way it turns.
-      <span class="how-aim"><b>Aim:</b> drag the red <span class="how-r">R</span> to the point where the cow should be let go (← → keys nudge it).</span>
+      <span class="how-aim"><b>Aim:</b> drag the red <span class="how-r">R</span> to the point where the cow should be let go (← → keys nudge it, Shift for 5°).</span>
       <span class="how-aim"><b>Timing:</b> press <b>Release</b> (or Space) when the cow is where you want to let go.</span>
       <span class="how-aim how-tip"><b>Where to let go?</b> Think back to circular motion. While the cow goes around, the rope pulls it toward the center: that net force changes the direction of its velocity, and the velocity is always tangent to the circle. Let go, and the rope’s force is gone. The cow leaves with the velocity it had at that instant, along the tangent, and from then on only gravity acts. So let go where the cow is <i>moving</i> up and toward the other tank. That is not the side of the circle that faces the tank.</span></li>
     <li><b>Set the sling speed</b> with the slider under the field. More speed, faster launch. Landing in the hill? Try more speed or a higher launch.</li>
@@ -400,35 +418,33 @@ body:not(.mode-board) .board{display:none}
     </div>
   </section>
 
-  <section class="bar">
+  <section class="bar" id="bar">
     <div class="group">
-      <div class="label">Sling speed</div>
+      <div class="label">Sling speed · <span id="perOut">1 turn: 0.52 s</span></div>
       <div class="row">
         <input type="range" id="spd" min="5" max="40" step="0.5" value="18" aria-label="Sling speed in metres per second">
-        <div class="tile"><b id="vOut">18.0 m/s</b><span id="perOut">1 turn: 0.52 s</span></div>
+        <div class="tile spdv"><b id="vOut">18.0 m/s</b></div>
       </div>
     </div>
 
     <div class="group drive">
-      <div class="label">Drive</div>
+      <div class="label">Drive · <span id="fuelOut">fuel: 10 m</span></div>
       <div class="row"><button class="btn ghost" id="dL" aria-label="Drive left">◀</button><button class="btn ghost" id="dR" aria-label="Drive right">▶</button><button class="btn ghost" id="flip" hidden aria-label="Face the other way" title="Face the other way">⇄</button></div>
       <div class="fuel"><div id="fuelBar"></div></div>
-      <span class="hint" id="fuelOut">fuel: 10 m</span>
     </div>
 
-    <div class="group">
+    <div class="group firegrp">
       <button class="btn big" id="fire">Fire</button>
       <div class="hint" id="hint"></div>
     </div>
 
-    <div class="tile wide"><b id="lastOut">–</b><small id="lastUsed"></small><span>last shot</span></div>
+    <div class="tile wide"><span class="tlab">Last shot</span><b id="lastOut">–</b><small id="lastUsed"></small></div>
 
-    <div class="tile score"><b id="scoreOut">0</b><span id="scoreSub">score</span></div>
+    <div class="tile score"><span class="tlab" id="scoreSub">score</span><b id="scoreOut">0</b></div>
 
-    <div class="group">
+    <div class="group endgrp" title="Keys: Space fires. Hold A / D to drive. In Aim, ← → move the release point (Shift: 5°).">
       <button class="btn ghost" id="newMatch">New match</button>
       <label class="hint lvl" id="lvlWrap">Computer <select id="level" aria-label="How good the computer is"><option value="rookie">Rookie (win +5)</option><option value="regular">Regular (win +10)</option></select></label>
-      <div class="hint">Space fires. Hold A / D to drive. In Aim, ← → move the release point (Shift: 5°).</div>
     </div>
   </section>
 </div>
@@ -2836,7 +2852,7 @@ body:not(.mode-board) .board{display:none}
     }
     over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;wind=0;
     stats=mp?tanks[0].stats:newStats();stats.level=matchLevel;bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
-    $('flip').hidden=!mp;$('lvlWrap').hidden=!!mp;$('newMatch').hidden=!!mp;   // multiplayer ends with Rematch / Main menu; New match here restarted only this device
+    $('flip').hidden=!mp;$('lvlWrap').hidden=!!mp;$('newMatch').hidden=!!mp;$('bar').classList.toggle('mpbar',!!mp);   // multiplayer ends with Rematch / Main menu; New match here restarted only this device
     // who goes first comes from the seed (the same on every device in a room), not always Blue
     if(mp){mp.first=Math.floor(mulberry(mp.seed+7)()*mp.n);shooter=mp.first;turnNo=1;mpTurn();} else startPlayer();
   }
@@ -2989,7 +3005,7 @@ body:not(.mode-board) .board{display:none}
   }
   // the launch direction in words: degrees above or below the horizontal, toward the computer
   function angWords(a){
-    if(Math.abs(a)>90.5) return 'backward, away from the computer';
+    if(Math.abs(a)>90.5) return mp?'backward, opposite the way the tank faces':'backward, away from the computer';   // multiplayer has no computer
     var n=Math.round(Math.abs(a));
     return n===0?'level (0°)':n+'° '+(a>0?'above':'below')+' the horizontal';
   }
@@ -3079,7 +3095,7 @@ body:not(.mode-board) .board{display:none}
       '<details><summary>Score details</summary>'+
       '<table>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('')+'</table>'+
       (st.shots.length?'<div class="label">Your shots</div><table class="shots"><tr><th>#</th><th>Speed</th><th>Launch angle</th><th>Result</th></tr>'+
-        st.shots.map(function(s,i){return '<tr><td>'+(i+1)+'</td><td>'+s.v.toFixed(1)+' m/s</td><td>'+angWords(s.ang).replace(' above the horizontal',' up').replace(' below the horizontal',' down').replace(', away from the computer','')+'</td><td>'+s.res+'</td></tr>';}).join('')+'</table>':'')+
+        st.shots.map(function(s,i){return '<tr><td>'+(i+1)+'</td><td>'+s.v.toFixed(1)+' m/s</td><td>'+angWords(s.ang).replace(' above the horizontal',' up').replace(' below the horizontal',' down').replace(', away from the computer','').replace(', opposite the way the tank faces','')+'</td><td>'+s.res+'</td></tr>';}).join('')+'</table>':'')+
       '<div class="label">By question type</div><table>'+types+'</table>'+
       '<div class="hint">Question IDs this match: '+(st.ids||[]).join(', ')+'</div></details>';
     $('endwrap').hidden=false;$('endAgain').focus();
