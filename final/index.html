@@ -2102,34 +2102,38 @@ body:not(.mode-board) .board{display:none}
   function nums(v,cands,fmt){fmt=fmt||n;return {right:fmt(v),wrong:shuffle(cands.filter(function(c){return isFinite(c)&&Math.abs(c-v)>1e-9&&(c===0||Math.abs(c)>=1e-5)&&Math.abs(c-(+c.toPrecision(5)))<1e-9*Math.max(1,Math.abs(c));})).map(fmt)};}
 
   /* ---------- 1. Vocabulary and meaning ---------- */
-  var VOCAB=[
-    ['position','where an object is, measured from a chosen zero (the origin)'],
+  var VOCAB=[   // Richard's wording (12/7). A term may have several rows, one per definition.
+    ['position','where an object is, measured on a number line from a chosen zero'],
     ['displacement','the change in position, from where it started to where it ended (Δ'+I('x')+')'],
-    ['distance','the total length of the path traveled, whatever the direction'],
-    ['velocity','how fast position changes, and in which direction'],
-    ['speed','how fast something moves, with no direction (the size of the velocity)'],
-    ['acceleration','how fast velocity changes, and in which direction'],
-    ['force','a push or pull on one object by another object (an interaction)'],
-    ['net force (Σ'+I('F')+')','the vector sum of all the forces on an object'],
-    ['balanced forces','forces on an object that add to zero, so its velocity doesn’t change'],
-    ['normal force','the push of a surface on an object, perpendicular to the surface'],
-    ['tension','the pull of a rope or string on an object, along the rope'],
-    ['friction','the force of a surface on an object, parallel to the surface, opposing sliding'],
-    ['gravitational force','Earth’s pull on an object, '+I('mg')+', straight down'],
-    ['mass','how much an object resists a change in its velocity (its inertia), in kg'],
-    ['inertia','an object’s tendency to keep the velocity it has'],
-    ['free body diagram','the object as a dot, with an arrow from the dot for each force on it'],
-    ['vector addition diagram','the forces drawn head to tail to find Σ'+I('F')],
+    ['distance','the total length of the path traveled'],
+    ['velocity','slope of position vs. clock reading graph'],
+    ['velocity','speed and direction'],
+    ['speed','how fast something moves, with no direction (the magnitude of the velocity)'],
+    ['acceleration','rate of change of velocity, and in which direction'],
+    ['acceleration','slope of velocity vs. clock reading graph'],
+    ['force','an interaction between two objects'],
+    ['net force (Σ'+I('F')+')','the vector sum of all the forces exerted on an object'],
+    ['balanced forces','forces on an object add to zero, so its velocity doesn’t change'],
+    ['normal force','compression between two surfaces, perpendicular to the surfaces'],
+    ['tension','the pull of a rope, string, cable on an object, along the rope'],
+    ['friction','the shearing force between two compressed surfaces, parallel to the shearing surfaces, opposing sliding'],
+    ['gravitational force','planet’s pull on an object, towards the center of the planet'],
+    ['mass','intrinsic property of the object (its inertia), in kg'],
+    ['inertia','an object’s resistance to changes in motion'],
+    ['free body diagram','the system as a dot, with an arrow from the dot for each force on it'],
+    ['vector addition diagram','the forces drawn head to tail to find the sum of all the forces'],
     ['motion map','dots at equal time intervals, each with its velocity vector'],
-    ['projectile','an object in flight with only gravity acting on it'],
-    ['centripetal','pointing toward the center of the circle'],
-    ['vector','a quantity with a size and a direction'],
-    ['scalar','a quantity with a size but no direction'],
+    ['projectile','an object in flight with only gravitational force exerted on it'],
+    ['centripetal','pointing toward the center of the circle, center-seeking'],
+    ['vector','a quantity with a size (magnitude) and a direction'],
+    ['scalar','a quantity with a size (magnitude) but no direction'],
     ['instantaneous velocity','the velocity at one moment: the slope of the tangent on an '+I('x')+'–'+I('t')+' graph'],
-    ['average velocity','the displacement divided by the time it took'],
-    ['coefficient of friction (μ)','friction divided by the normal force, a property of the two surfaces']];
+    ['average velocity','the total displacement divided by the total time it took'],
+    ['coefficient of friction (μ)','ratio of friction force to normal force, a property of the two shearing surfaces']];
+  // terms close enough that one would also be a right answer for the other's definition: never offered against each other
+  var NEAR={'velocity':['instantaneous velocity'],'instantaneous velocity':['velocity']};
   var MODEL_WORDS=[['CVPM','constant velocity'],['UAPM','constant acceleration in a straight line'],['PMPM','launched, then only gravity acts'],
-    ['BFPM','forces balanced: velocity constant or zero'],['UbFPM','forces unbalanced: speed changing in a straight line'],['CnFPM','speed constant while the direction keeps turning: a circle']];
+    ['BFPM','forces balanced: velocity constant'],['UbFPM','forces unbalanced: speed changing in a straight line'],['CnFPM','speed constant while the direction keeps turning: a circle']];
   function voc(){
     var r=R();
     if(r<0.2){   // models
@@ -2137,7 +2141,8 @@ body:not(.mode-board) .board{display:none}
       return R()<0.5?mcq('Which model fits: '+m[1]+'?',m[0],shuffle(others).map(function(x){return x[0];}),m[0]+': '+m[1]+'.')
         :mcq(m[0]+' is the model for…',m[1],shuffle(others).map(function(x){return x[1];}),m[0]+': '+m[1]+'.');
     }
-    var k=ri(0,VOCAB.length-1),it=VOCAB[k],rest=shuffle(VOCAB.filter(function(x,i){return i!==k;}));
+    // a term may have several rows (several definitions); one row is asked, and wrong choices never come from the same term
+    var k=ri(0,VOCAB.length-1),it=VOCAB[k],rest=shuffle(VOCAB.filter(function(x){return x[0]!==it[0]&&(NEAR[it[0]]||[]).indexOf(x[0])<0;}));
     return r<0.6?mcq('Which word means: '+it[1]+'?',it[0],rest.map(function(x){return x[0];}),'<b>'+it[0]+'</b>: '+it[1]+'.')
       :mcq('What does <b>'+it[0]+'</b> mean?',it[1],rest.map(function(x){return x[1];}),'<b>'+it[0]+'</b>: '+it[1]+'.');
   }
@@ -2147,17 +2152,21 @@ body:not(.mode-board) .board{display:none}
     ['gravitational field strength ('+I('g')+')','N/kg'],['coefficient of friction (μ)','N/N'],['the slope of a velocity–time graph',MPSS],
     ['the slope of a position–time graph','m/s'],['the area under a velocity–time graph','m']];
   var UNIT_POOL=['m','s','m/s',MPSS,'N','kg','N/kg','N/N'];
-  var SYMS=[
+  var SYMS=[   // Richard's list (12/7). Two symbols may share a meaning (v_i and v_0); they are never offered against each other.
     ['Δ (as in Δ'+I('x')+')','the change in: final minus initial'],
     ['Σ (as in Σ'+I('F')+')','the sum of'],
     [I('v')+'<sub>i</sub>','the initial velocity'],
+    [I('v')+'<sub>0</sub>','the initial velocity'],
     [I('v')+'<sub>f</sub>','the final velocity'],
     [I('x')+'<sub>i</sub>','the initial position'],
+    [I('x')+'<sub>0</sub>','the initial position'],
+    [I('x')+'<sub>f</sub>','the final position'],
     [I('a'),'the acceleration'],
-    ['Δ'+I('t'),'the time interval'],
+    ['Δ'+I('t'),'time interval'],
+    [I('t'),'clock reading'],
     [I('m'),'the mass'],
     [I('g'),'the gravitational field strength, 10 N/kg near Earth'],
-    ['μ<sub>k</sub>','the coefficient of kinetic (sliding) friction'],
+    ['μ','the coefficient of friction'],
     [F('NBG'),'the normal force on the box by the ground'],
     [F('gBE'),'the gravitational force on the box by Earth'],
     [F('TBR'),'the tension force on the box by the rope'],
@@ -2174,7 +2183,7 @@ body:not(.mode-board) .board{display:none}
         function(){return mcq('1 N is the same as…','1 kg·'+MPSS,['1 kg·m/s','1 kg/s','1 N/kg','1 m/s'],'Σ'+I('F')+' = '+I('ma')+', so a newton is a kilogram times a '+MPSS+'.');},
         function(){return mcq('Near Earth '+I('g')+' = 10 N/kg. An object with only gravity acting on it has an acceleration '+I('a')+'<sub>g</sub> of…','10 '+MPSS+' down',['10 N/kg down','10 m/s down','10 N down','0'],I('g')+' is the gravitational field strength, in N/kg. The acceleration it causes is '+I('a')+'<sub>g</sub> = '+F('g')+'/'+I('m')+' = '+I('g')+' = 10 '+MPSS+' down, in '+MPSS+'.');}])();
     }
-    var j=ri(0,SYMS.length-1),s=SYMS[j],others=shuffle(SYMS.filter(function(x,i){return i!==j;}));
+    var j=ri(0,SYMS.length-1),s=SYMS[j],others=shuffle(SYMS.filter(function(x){return x[1]!==s[1];}));
     return R()<0.6?mcq('What does '+s[0]+' mean?',s[1],others.map(function(x){return x[1];}),s[0]+' means '+s[1]+'.')
       :mcq('Which symbol means <b>'+s[1]+'</b>?',s[0],others.map(function(x){return x[0];}),s[0]+' means '+s[1]+'.');
   }
