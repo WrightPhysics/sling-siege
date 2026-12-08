@@ -276,6 +276,9 @@ body.mode-practice #howTo,body.mode-progress #howTo,body.mode-board #howTo{displ
 .qcard.how{width:min(620px,100%)} .qcard.how h2{margin:0 0 8px}
 .how-steps{margin:0 0 14px;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;line-height:1.45}
 .how-aim{display:block;margin-top:2px}
+.how-tip{margin-top:6px;padding:6px 10px;border-left:3px solid var(--accent);background:rgba(0,0,0,.03);border-radius:4px}
+.how-mp h3{margin:0 0 4px;font-size:1rem}.how-mp ul{margin:0 0 14px;padding-left:1.3em;line-height:1.45;display:flex;flex-direction:column;gap:4px}
+.qcard.how{max-height:calc(100vh - 32px);overflow:auto}
 .how-r{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:.85em}
 .lbt{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .lbt th{text-align:left;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:2px solid var(--line)}
@@ -328,15 +331,28 @@ body:not(.mode-board) .board{display:none}
 <div class="qwrap" id="howwrap" hidden><div class="qcard how" id="howcard" role="dialog" aria-modal="true" aria-labelledby="howTitle">
   <h2 id="howTitle">How to play</h2>
   <ol class="how-steps">
-    <li><b>Answer the question to earn your shot.</b> How well you answer decides how you shoot:
-      right on the first try, you <b>aim</b>; right on the second try, you <b>time</b> the release; wrong twice, you time it with the sling spinning faster.</li>
-    <li><b>The sling cam</b> (top left) shows your sling up close while it spins.
+    <li><b>Answer the question to earn your shot.</b> First pick the model that fits (a wrong pick costs no try, and you see why), then answer.
+      How well you answer decides how you shoot: right on the first try, you <b>aim</b>; right on the second try, you <b>time</b> the release; wrong twice, you time it with the sling spinning faster.
+      Three first tries in a row also show your next shot’s path.</li>
+    <li><b>The sling cam</b> (top left) shows your sling up close while it spins. Watch which way it turns.
       <span class="how-aim"><b>Aim:</b> drag the red <span class="how-r">R</span> to the point where the cow should be let go (← → keys nudge it).</span>
-      <span class="how-aim"><b>Timing:</b> press <b>Release</b> (or Space) when the cow is where you want to let go.</span></li>
-    <li><b>Set the sling speed</b> with the slider under the field. More speed, faster launch.</li>
+      <span class="how-aim"><b>Timing:</b> press <b>Release</b> (or Space) when the cow is where you want to let go.</span>
+      <span class="how-aim how-tip"><b>Where to let go?</b> Think back to circular motion. While the cow goes around, the rope pulls it toward the center: that net force changes the direction of its velocity, and the velocity is always tangent to the circle. Let go, and the rope’s force is gone. The cow leaves with the velocity it had at that instant, along the tangent, and from then on only gravity acts. So let go where the cow is <i>moving</i> up and toward the other tank. That is not the side of the circle that faces the tank.</span></li>
+    <li><b>Set the sling speed</b> with the slider under the field. More speed, faster launch. Landing in the hill? Try more speed or a higher launch.</li>
     <li><b>Drive</b> (optional): up to 10 m with ◀ ▶ (or hold A / D) before you shoot.</li>
-    <li><b>Fire</b> (or Space). Hit the other tank: the closer to the middle of the tank, the more points. After each shot the message tells you how far off you were.</li>
+    <li><b>Fire</b> (or Space). Hit the other tank: the closer to the middle of the tank, the more points. After each shot the message tells you how far off you were. Knock over the Einstein doll if it shows up: +5.</li>
+    <li><b>Bonus question</b> at the end, about your own last shot launched 10°–80° above the horizontal: <span class="how-solo">first try doubles your score, second try ×1.5.</span><span class="how-mpb" hidden>+10 for right on the first try, +5 on the second.</span></li>
   </ol>
+  <div class="how-mp" id="howMp" hidden>
+    <h3>Multiplayer</h3>
+    <ul>
+      <li>Each turn has <b>3 minutes</b>. The clock pauses (up to 1 minute) while you read a worked solution.</li>
+      <li><b>⇄ Face</b> turns your tank around, so you can aim at any tank.</li>
+      <li>A higher arc makes a hit worth more (a shot straight up at full speed doubles it). A knockout is +10.</li>
+      <li>With <b>wind</b> on, the scoreboard shows its horizontal acceleration for each turn.</li>
+      <li class="how-room"><b>Quick retrieval</b> while you wait: every 10 you answer earns +1 for 5 right, +2 for 8, +3 for all 10 (at most +9 a match, or +10 for 30 of 30 right).</li>
+    </ul>
+  </div>
   <div class="row"><button class="btn big" id="howOk">Got it</button></div>
 </div></div>
 <div class="qwrap" id="endwrap" hidden><div class="qcard end" id="endcard" role="dialog" aria-modal="true" aria-label="Match over"></div></div>
@@ -2740,19 +2756,51 @@ body:not(.mode-board) .board{display:none}
   function norm(a){a=a%(2*Math.PI);if(a>Math.PI)a-=2*Math.PI;if(a<=-Math.PI)a+=2*Math.PI;return a;}
 
   /* ---------- terrain and tanks ---------- */
+  /* Terrain (Richard 12/7: more variety). Every field is a base of three sines (long rolls, shorter ones, a little
+     roughness) plus features. Solo picks one of six shapes (TERRAINS): one hill (the old field), twin hills, a mesa
+     (flat-topped hill), a step (the computer's side raised, or lower), a bowl (a dip with a mound in it) and rugged
+     (a hill with small bumps). Multiplayer keeps a hill between each pair of pads (some flat-topped, with two tanks
+     sometimes a twin) and may raise the ground under the other pads. All draws come from rand(), so a room's seed
+     gives every device the same field. Last, the field is shifted so the left pad stays 2–10 m high (the sling cam
+     sits over the top left) and clamped to 0.5–32 m. ?terrain=NAME picks a shape in mock or ?test. */
+  var TERRAINS=['hill','twin','mesa','step','bowl','rugged'];
+  var TERRAIN_Q=((window.SSLB&&SSLB.mock)||TEST)?((location.search.match(/[?&]terrain=([a-z]+)/)||[])[1]||''):'',terrStyle='';
   function makeTerrain(){
-    var a1=rand(1,3),p1=rand(0,6.3),a2=rand(0.4,1.4),p2=rand(0,6.3);
-    var hx=rand(42,58),hh=rand(4,16),hw=rand(6,12),f,pads;
+    var base=rand(4,8),a1=rand(0.5,3.5),l1=rand(13,22),p1=rand(0,6.3),a2=rand(0.3,1.4),p2=rand(0,6.3),a3=rand(0,0.5),p3=rand(0,6.3);
+    var bumps=[],st={s:0,x:50,w:2},pads,j,nb;
     if(mp){   // a hill between each pair of neighbouring pads, so every tank has something to lob over
-      var px0=MP_PADS[mp.n],hills=[];
+      var px0=MP_PADS[mp.n];terrStyle='mp';
       // steep, narrow hills (Richard: steeper is more interesting), so lobs pay off
-      for(var j=0;j+1<px0.length;j++) hills.push({x:(px0[j]+px0[j+1])/2+rand(-2.5,2.5),h:mp.n>2?rand(8,15):rand(12,22),w:mp.n>2?rand(3.2,4.8):rand(5,8)});
-      f=function(x){var y=6+a1*Math.sin(x/17+p1)+a2*Math.sin(x/7+p2);hills.forEach(function(q){y+=q.h*Math.exp(-Math.pow((x-q.x)/q.w,2));});return y;};
-      pads=px0.map(function(x){return {x:x,y:f(x)};});
+      for(j=0;j+1<px0.length;j++){
+        var hq={x:(px0[j]+px0[j+1])/2+rand(-2.5,2.5),h:mp.n>2?rand(8,15):rand(12,22),w:mp.n>2?rand(3.2,4.8):rand(5,8),k:2};
+        if(rand(0,1)<0.3){hq.k=4;hq.h*=0.75;hq.w*=1.3;}   // flat-topped: lower and wider, so it isn't a tower
+        if(mp.n===2&&rand(0,1)<0.3){var gap=rand(5,7);bumps.push({x:hq.x-gap,h:hq.h*rand(0.7,0.95),w:hq.w*0.6,k:2},{x:hq.x+gap,h:hq.h*rand(0.7,0.95),w:hq.w*0.6,k:2});}
+        else bumps.push(hq);
+      }
+      for(j=1;j<px0.length;j++) if(rand(0,1)<0.5) bumps.push({x:px0[j],h:rand(2,7),w:rand(7,10),k:2});   // raised ground under this pad
     } else {
-      f=function(x){return 6+a1*Math.sin(x/17+p1)+a2*Math.sin(x/7+p2)+hh*Math.exp(-Math.pow((x-hx)/hw,2));};
-      pads=[{x:10,y:f(10)},{x:rand(80,92)}];pads[1].y=f(pads[1].x);
+      terrStyle=TERRAINS.indexOf(TERRAIN_Q)>=0?TERRAIN_Q:TERRAINS[Math.min(5,Math.floor(rand(0,6)))];
+      if(terrStyle==='hill') bumps.push({x:rand(42,58),h:rand(4,16),w:rand(6,12),k:2});
+      else if(terrStyle==='twin') bumps.push({x:rand(33,43),h:rand(5,14),w:rand(3.5,7),k:2},{x:rand(57,67),h:rand(5,14),w:rand(3.5,7),k:2});
+      else if(terrStyle==='mesa') bumps.push({x:rand(42,58),h:rand(6,12),w:rand(8,14),k:6});
+      else if(terrStyle==='step'){
+        st={s:rand(0,1)<0.7?rand(4,11):-rand(3,6),x:rand(48,66),w:rand(1.5,4)};
+        if(rand(0,1)<0.5) bumps.push({x:rand(32,44),h:rand(3,9),w:rand(3,6),k:2});
+      } else if(terrStyle==='bowl'){
+        base+=rand(3,5);bumps.push({x:50+rand(-6,6),h:-rand(4,7),w:rand(14,20),k:2},{x:50+rand(-5,5),h:rand(2,7),w:rand(3,5),k:2});
+      } else {   // rugged
+        bumps.push({x:rand(42,58),h:rand(5,12),w:rand(5,9),k:2});
+        for(j=0,nb=Math.floor(rand(4,7));j<nb;j++) bumps.push({x:rand(22,78),h:rand(1.5,4.5),w:rand(1.5,3.5),k:2});
+      }
     }
+    var f=function(x){
+      var y=base+a1*Math.sin(x/l1+p1)+a2*Math.sin(x/7+p2)+a3*Math.sin(x/2.7+p3);
+      bumps.forEach(function(q){y+=q.h*Math.exp(-Math.pow(Math.abs(x-q.x)/q.w,q.k));});
+      if(st.s) y+=st.s/(1+Math.exp(-(x-st.x)/st.w));
+      return y;
+    };
+    if(mp) pads=MP_PADS[mp.n].map(function(x){return {x:x,y:f(x)};});
+    else {pads=[{x:10,y:f(10)},{x:rand(80,92)}];pads[1].y=f(pads[1].x);}
     for(var i=0;i<NX;i++){
       var x=i*DX,y=f(x);
       pads.forEach(function(p){
@@ -2761,6 +2809,10 @@ body:not(.mode-board) .board{display:none}
       });
       terr[i]=y;
     }
+    // keep the left pad 2–10 m high, and the whole field 0.5–32 m
+    var sh=pads[0].y>10?pads[0].y-10:pads[0].y<2?pads[0].y-2:0;
+    for(i=0;i<NX;i++) terr[i]=Math.max(0.5,Math.min(32,terr[i]-sh));
+    pads.forEach(function(p){p.y=Math.max(0.5,Math.min(32,p.y-sh));});
     return pads;
   }
   function newMatch(){
@@ -3950,7 +4002,11 @@ body:not(.mode-board) .board{display:none}
   $('changeMode').addEventListener('click',leaveToMenu);
   /* How to play: the header button, and once by itself the first time you get to shoot (ssf.how) */
   function howSeen(){try{return !!localStorage.getItem('ssf.how');}catch(e){return true;}}
-  function showHow(){$('howwrap').hidden=false;$('howOk').focus();}
+  function showHow(){   // the multiplayer parts only in multiplayer, and Quick retrieval only in a room
+    $('howMp').hidden=!mp;$('howcard').querySelector('.how-room').hidden=!(mp&&mp.room);
+    $('howcard').querySelector('.how-solo').hidden=!!mp;$('howcard').querySelector('.how-mpb').hidden=!mp;
+    $('howwrap').hidden=false;$('howOk').focus();
+  }
   function hideHow(){$('howwrap').hidden=true;try{localStorage.setItem('ssf.how','1');}catch(e){}}
   $('howTo').addEventListener('click',showHow);
   $('howOk').addEventListener('click',hideHow);
@@ -4093,7 +4149,13 @@ body:not(.mode-board) .board{display:none}
     cpuX:function(){return tanks[1].x;},
     lap:function(){tanks[1].hp=0;proj=null;boom=null;phase='boom';endShot();},   // you win now; the questions left follow
     cpuK:function(){return cpuK;},
-    rd:function(){return rd;},   // the quick-review dock's tally (tests)
+    rd:function(){return rd;},
+    terrain:function(N,n){   // stats of N seeded fields (n tanks, 0 = solo), for tests; the field on screen is kept
+      var keep=Float64Array.from(terr),r0=rng,m0=mp,st={},out=[];
+      for(var k=0;k<N;k++){rng=mulberry(1000+k);mp=n?{n:n}:null;var pads=makeTerrain(),mx=0,mn=99;
+        for(var i=0;i<NX;i++){mx=Math.max(mx,terr[i]);mn=Math.min(mn,terr[i]);}
+        st[terrStyle]=(st[terrStyle]||0)+1;out.push({s:terrStyle,max:+mx.toFixed(1),min:+mn.toFixed(1),pads:pads.map(function(p){return +p.y.toFixed(1);}),px:pads.map(function(p){return p.x;}),prof:N<=60?Array.prototype.filter.call(terr,function(_,i){return i%5===0;}):null});}
+      terr.set(keep);rng=r0;mp=m0;return {count:st,fields:out};},   // the quick-review dock's tally (tests)
     shot:function(v,ang){stats.shots.push({v:v,ang:ang,res:'test'});return stats.score;},   // a pretend shot, for the bonus question
     preview:function(){$('qwrap').hidden=true;shooter=0;shotMode='aim';phase='aim';preview=true;sync();},
     drop:function(x){$('qwrap').hidden=true;proj={x:x,y:th(x)+6,vx:0,vy:0,t:1,owner:0,trail:[[x,th(x)+6]]};shooter=0;phase='flight';}};
