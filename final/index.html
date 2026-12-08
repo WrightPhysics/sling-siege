@@ -1877,8 +1877,9 @@ body:not(.mode-board) .board{display:none}
 
   /* ---------- the card ---------- */
   var q=null,res=null,done=null;
-  var MBTN={V:['CVPM','constant velocity'],A:['UAPM','constant acceleration'],P:['PMPM','launched: only gravity'],
-            B:['BFPM','velocity constant'],U:['UbFPM','speed changing'],C:['CnFPM','direction changing']};
+  // each button: the abbreviation and the model's full name (Richard 12/7: the old clues, "speed changing" etc., gave the answer away)
+  var MBTN={V:['CVPM','Constant Velocity Particle Model'],A:['UAPM','Uniformly Accelerating Particle Model'],P:['PMPM','Projectile Motion Particle Model'],
+            B:['BFPM','Balanced Force Particle Model'],U:['UbFPM','Unbalanced Force Particle Model'],C:['CnFPM','Central Net Force Particle Model']};
   var FAMS={motion:['V','A','P'],force:['B','U','C']};
   // parse an ID like "FBD-LIFT-48213" (any case, spaces ignored) -> {skill, code, seed}, or null
   function parseId(id){
