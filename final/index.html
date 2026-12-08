@@ -95,6 +95,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .mp-clock{white-space:nowrap;font-size:.95rem}
 .mp-clock:not([hidden])~.qwrap{padding-top:54px}   /* the clock sits above the question card, not on it */
 .qwrap{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(2px)}
+.qcard:focus{outline:none}
 .qcard{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);width:min(1040px,100%);max-height:100%;overflow:auto;padding:16px 18px}
 .q-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:1.15rem}
 .q-id{margin-left:auto;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;user-select:all;white-space:nowrap}
@@ -349,7 +350,7 @@ body:not(.mode-board) .board{display:none}
         <select id="testFire" aria-label="How you fire in test mode"><option value="aim">Aim</option><option value="preview">Aim with path preview</option><option value="time">Timing</option><option value="fast">Fast timing</option></select>
         <button class="btn ghost" id="testDoll">Einstein doll now</button></div>
       <button class="modebtn" id="howTo">How to play</button>
-      <button class="modebtn" id="changeMode">Change mode</button>
+      <button class="modebtn" id="changeMode">Menu</button>
     </div>
     <div class="floorwrap" id="wrap"><canvas id="cv" aria-label="Your sling tank on the left and the computer's tank on the right, across hilly ground. A sling cam at the top left shows your sling up close."></canvas></div>
     <div class="board" id="board">
@@ -416,7 +417,7 @@ body:not(.mode-board) .board{display:none}
 </div>
 
 <div class="mp-clock" id="mpClock" hidden aria-live="off"></div>
-<div class="qwrap" id="qwrap" hidden><div class="qcard" id="qcard" role="dialog" aria-modal="true" aria-label="Question"></div></div>
+<div class="qwrap" id="qwrap" hidden><div class="qcard" id="qcard" role="dialog" aria-modal="true" aria-label="Question" tabindex="-1"></div></div>
 
 <script>
 /* ======================================================================
@@ -731,60 +732,60 @@ body:not(.mode-board) .board{display:none}
     v=top?rnd(Math.ceil(Math.sqrt(g*r)*1.3*2)/2,Math.ceil(Math.sqrt(g*r)*1.3*2)/2+4,0.5):rnd(4,9,0.5);
     var Fg=m*g,Fc=m*v*v/r,FT=top?Fc-Fg:Fc+Fg,where=top?'top':'bottom';
     var vdir=top?(ccw?[-1,0]:[1,0]):(ccw?[1,0]:[-1,0]);
-    var steps=top?[
-      SF+' = <i>ma</i>',
-      'Down (toward the center) is positive: '+F('TSR')+' + '+F('gSE')+' = <i>m</i> <i>v</i>²/<i>r</i>',
-      F('TSR')+' = <i>m</i> <i>v</i>²/<i>r</i> − <i>m g</i>',
-      F('TSR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m) − ('+num(m)+' kg)(10 N/kg)',
-      F('TSR')+' = <b>'+ans(FT)+' N</b>']:[
-      SF+' = <i>ma</i>',
-      'Up (toward the center) is positive: '+F('TSR')+' − '+F('gSE')+' = <i>m</i> <i>v</i>²/<i>r</i>',
-      F('TSR')+' = <i>m</i> <i>v</i>²/<i>r</i> + <i>m g</i>',
-      F('TSR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m) + ('+num(m)+' kg)(10 N/kg)',
-      F('TSR')+' = <b>'+ans(FT)+' N</b>'];
+    // a = v²/r first, then ΣF = ma with that number (Richard: never ΣF = mv²/r)
+    var aS=(v*v/r).toFixed(2),FTs=top?m*pv(aS)-Fg:m*pv(aS)+Fg;
+    var steps=[
+      'The acceleration points toward the center: <i>a</i> = <i>v</i>²/<i>r</i> = ('+num(v)+' m/s)² / ('+num(r)+' m) = '+aS+' '+MPSS,
+      SF+' = <i>ma</i>. '+(top?'Down':'Up')+' (toward the center) is positive: '+F('TSR')+(top?' + ':' − ')+F('gSE')+' = <i>ma</i>',
+      F('TSR')+' = <i>ma</i> '+(top?'−':'+')+' <i>m g</i>',
+      F('TSR')+' = ('+num(m)+' kg)('+aS+' '+MPSS+') '+(top?'−':'+')+' ('+num(m)+' kg)(10 N/kg)',
+      F('TSR')+' = <b>'+ans(FTs)+' N</b>'];
     return {code:top?'SLTOP':'SLBOT',model:'C',title:'Stone on a sling ('+where+')',
       text:'A stone ('+num(m)+' kg) on a rope is swung in a vertical circle of radius '+num(r)+' m at a steady '+num(v)+' m/s. Look at the moment it is at the <b>'+where+'</b> of the circle.',
       key:'S = stone, R = rope, E = Earth',sketch:slingSk(top,ccw),obj:'stone',
       forces:[{sub:'gSE',d:[0,-1],mag:Fg},{sub:'TSR',d:top?[0,-1]:[0,1],mag:FT}],v:vdir,dirs:['F','a','v'],surface:null,
       solve:{ask:F('TSR'),unit:'N',val:FT,steps:steps,
-        tex:[Mt('\\Sigma F=ma')+', and the acceleration points toward the center, so '+Mt('a=\\frac{v^2}{r}')+'. '+(top?'Down':'Up')+' (toward the center) is positive:'+AL([
-          Ft('TSR')+(top?'+':'-')+Ft('gSE')+'&=m\\frac{v^2}{r}',Ft('TSR')+'&=m\\frac{v^2}{r}'+(top?'-':'+')+'mg',
-          '&=\\frac{('+Qt(num(m),'kg')+')('+Qt(num(v),'m/s')+')^2}{'+Qt(num(r),'m')+'}'+(top?'-':'+')+'('+Qt(num(m),'kg')+')('+Qt(10,'N/kg')+')','&='+BX(ans(FT),'N')])],
-        hint:top?'At the top both forces point down, toward the center. Together they make Σ<i>F</i> = <i>m v</i>²/<i>r</i>.':'At the bottom Σ<i>F</i> points up, toward the center, so '+F('TSR')+' must be bigger than '+F('gSE')+'.'}};
+        tex:['The acceleration points toward the center:'+AL(['a&=\\frac{v^2}{r}=\\frac{('+Qt(num(v),'m/s')+')^2}{'+Qt(num(r),'m')+'}','&='+Qt(aS,'\\mpss')]),
+          Mt('\\Sigma F=ma')+'. '+(top?'Down':'Up')+' (toward the center) is positive:'+AL([
+          Ft('TSR')+(top?'+':'-')+Ft('gSE')+'&=ma',Ft('TSR')+'&=ma'+(top?'-':'+')+'mg',
+          '&=('+Qt(num(m),'kg')+')('+Qt(aS,'\\mpss')+')'+(top?'-':'+')+'('+Qt(num(m),'kg')+')('+Qt(10,'N/kg')+')','&='+BX(ans(FTs),'N')])],
+        hint:top?'At the top both forces point down, toward the center, so together they are Σ<i>F</i>. Find <i>a</i> = <i>v</i>²/<i>r</i> first, then use Σ<i>F</i> = <i>ma</i>.':'At the bottom Σ<i>F</i> points up, toward the center, so '+F('TSR')+' must be bigger than '+F('gSE')+'.'}};
   }
   function crestS(){
     var m=rnd(800,1600,100),r=rnd(20,60,5),v=rnd(Math.ceil(0.45*Math.sqrt(g*r)),Math.floor(0.85*Math.sqrt(g*r)),1),right=R()<0.5;
-    var Fg=m*g,FN=Fg-m*v*v/r;
+    var Fg=m*g,FN=Fg-m*v*v/r,aS=mid(v*v/r),FNs=Fg-m*pv(aS);
     return {code:'HILL',model:'C',title:'Car over a hill',
       text:'A car ('+num(m)+' kg) drives over the top of a rounded hill at a steady '+num(v)+' m/s. The top of the hill is part of a circle of radius '+num(r)+' m.',
       key:'C = car, R = road, E = Earth',sketch:crestSk(right),obj:'car',
       forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[0,1],mag:FN}],v:right?[1,0]:[-1,0],dirs:['F','a','v'],surface:0,
       solve:{ask:F('NCR'),unit:'N',val:FN,steps:[
-        SF+' = <i>ma</i>',
-        'Down (toward the center) is positive: '+F('gCE')+' − '+F('NCR')+' = <i>m</i> <i>v</i>²/<i>r</i>',
-        F('NCR')+' = <i>m g</i> − <i>m</i> <i>v</i>²/<i>r</i>',
-        F('NCR')+' = ('+num(m)+' kg)(10 N/kg) − ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m)',
-        F('NCR')+' = <b>'+ans(FN)+' N</b>'],
-        tex:[Mt('\\Sigma F=ma')+' with '+Mt('a=\\frac{v^2}{r}')+' toward the center. Down (toward the center) is positive:'+AL([
-          Ft('gCE')+'-'+Ft('NCR')+'&=m\\frac{v^2}{r}',Ft('NCR')+'&=mg-m\\frac{v^2}{r}',
-          '&=('+Qt(num(m),'kg')+')('+Qt(10,'N/kg')+')-\\frac{('+Qt(num(m),'kg')+')('+Qt(num(v),'m/s')+')^2}{'+Qt(num(r),'m')+'}','&='+BX(ans(FN),'N')])],
+        'The acceleration points down, toward the center: <i>a</i> = <i>v</i>²/<i>r</i> = ('+num(v)+' m/s)² / ('+num(r)+' m) = '+aS+' '+MPSS,
+        SF+' = <i>ma</i>. Down (toward the center) is positive: '+F('gCE')+' − '+F('NCR')+' = <i>ma</i>',
+        F('NCR')+' = <i>m g</i> − <i>ma</i>',
+        F('NCR')+' = ('+num(m)+' kg)(10 N/kg) − ('+num(m)+' kg)('+aS+' '+MPSS+')',
+        F('NCR')+' = <b>'+ans(FNs)+' N</b>'],
+        tex:['The acceleration points down, toward the center:'+AL(['a&=\\frac{v^2}{r}=\\frac{('+Qt(num(v),'m/s')+')^2}{'+Qt(num(r),'m')+'}','&='+Qt(aS,'\\mpss')]),
+          Mt('\\Sigma F=ma')+'. Down (toward the center) is positive:'+AL([
+          Ft('gCE')+'-'+Ft('NCR')+'&=ma',Ft('NCR')+'&=mg-ma',
+          '&=('+Qt(num(m),'kg')+')('+Qt(10,'N/kg')+')-('+Qt(num(m),'kg')+')('+Qt(aS,'\\mpss')+')','&='+BX(ans(FNs),'N')])],
         hint:'At the top of the hill Σ<i>F</i> points down, toward the center, so '+F('NCR')+' is smaller than '+F('gCE')+'.'}};
   }
   function turnS(){
     var m=rnd(900,1500,100),r=rnd(25,80,5),v,left=R()<0.5;
     do{v=rnd(8,18,1);}while(v*v/r>7||v*v/r<2.5);   // ΣF (friction) between Fg/4 and 0.7 Fg, so it shows in the VAD
-    var Fg=m*g,Ff=m*v*v/r,c=left?[-1,0]:[1,0];
+    var Fg=m*g,Ff=m*v*v/r,c=left?[-1,0]:[1,0],aS=mid(v*v/r),Ffs=m*pv(aS);
     return {code:'CURVE',model:'C',title:'Car on a flat curve',
       text:'A car ('+num(m)+' kg) drives around a flat curve of radius '+num(r)+' m at a steady '+num(v)+' m/s. You see it from behind; the center of the curve is to the '+(left?'left':'right')+'.',
       key:'C = car, R = road, E = Earth',sketch:turnSk(left),obj:'car',
       forces:[{sub:'gCE',d:[0,-1],mag:Fg},{sub:'NCR',d:[0,1],mag:Fg},{sub:'fCR',d:c,mag:Ff}],v:null,dirs:['F','a'],surface:0,
       solve:{ask:F('fCR'),unit:'N',val:Ff,steps:[
-        SF+' = <i>ma</i>',
-        F('gCE')+' and '+F('NCR')+' cancel. Toward the center is positive: '+F('fCR')+' = <i>m</i> <i>v</i>²/<i>r</i>',
-        F('fCR')+' = ('+num(m)+' kg)('+num(v)+' m/s)² / ('+num(r)+' m)',
-        F('fCR')+' = <b>'+ans(Ff)+' N</b>'],
-        tex:[Mt(Ft('gCE'))+' and '+Mt(Ft('NCR'))+' cancel, so friction is '+Mt('\\Sigma F')+'. Toward the center is positive:'+AL([
-          Ft('fCR')+'&=ma=m\\frac{v^2}{r}','&=\\frac{('+Qt(num(m),'kg')+')('+Qt(num(v),'m/s')+')^2}{'+Qt(num(r),'m')+'}','&='+BX(ans(Ff),'N')])],
+        'The acceleration points toward the center: <i>a</i> = <i>v</i>²/<i>r</i> = ('+num(v)+' m/s)² / ('+num(r)+' m) = '+aS+' '+MPSS,
+        SF+' = <i>ma</i>. '+F('gCE')+' and '+F('NCR')+' cancel. Toward the center is positive: '+F('fCR')+' = <i>ma</i>',
+        F('fCR')+' = ('+num(m)+' kg)('+aS+' '+MPSS+')',
+        F('fCR')+' = <b>'+ans(Ffs)+' N</b>'],
+        tex:['The acceleration points toward the center:'+AL(['a&=\\frac{v^2}{r}=\\frac{('+Qt(num(v),'m/s')+')^2}{'+Qt(num(r),'m')+'}','&='+Qt(aS,'\\mpss')]),
+          Mt(Ft('gCE'))+' and '+Mt(Ft('NCR'))+' cancel, so friction is '+Mt('\\Sigma F')+'. '+Mt('\\Sigma F=ma')+', toward the center positive:'+AL([
+          Ft('fCR')+'&=ma','&=('+Qt(num(m),'kg')+')('+Qt(aS,'\\mpss')+')','&='+BX(ans(Ffs),'N')])],
         hint:F('gCE')+' and '+F('NCR')+' cancel. The only force toward the center is friction, so it is Σ<i>F</i>.'}};
   }
   function conicalS(){
@@ -1919,7 +1920,7 @@ body:not(.mode-board) .board{display:none}
     $('qwrap').hidden=false;
     if(exitHook) $('qExit').onclick=function(){exitHook.fn();};
     box.querySelectorAll('#qModel [data-m]').forEach(function(b){b.addEventListener('click',function(){pickModel(b.dataset.m);});});
-    box.querySelector('#qModel [data-m]').focus();
+    box.focus();   // the card, not the first answer: a Space press meant for the sling used to answer Step 1 (Tab reaches the choices)
   }
   /* A way out of an open question (navigation review, 12/7), set by the game for the mode it is in:
      Practice: Close (nothing is recorded); Play: Leave match (asks first). Multiplayer sets none. */
@@ -1994,7 +1995,7 @@ body:not(.mode-board) .board{display:none}
     }
   }
   function lockChoices(show){
-    document.querySelectorAll('.q-choice').forEach(function(b,i){b.disabled=true;if(show&&q.choices[i].ok) b.classList.add('right');});
+    $('qAns').querySelectorAll('.q-choice').forEach(function(b,i){b.disabled=true;if(show&&q.choices[i]&&q.choices[i].ok) b.classList.add('right');});   // only this card's choices: the quick-review dock's buttons are .q-choice too (a room question used to lock up here)
   }
   function dial(deg,b){
     if(res.tries!==null||b.classList.contains('wrong')) return;
@@ -2955,15 +2956,21 @@ body:not(.mode-board) .board{display:none}
      try doubles the score; on the second try, ×1.5; wrong twice keeps the score. The shot is in the question ID's
      seed (speed × 10 × 1000 + angle), so SHOT-COW-184052 is 18.4 m/s at 52°. */
   var BONUS={1:2,2:1.5};
+  // While the solo bonus is open the match is over but not yet saved (showEnd saves it), so leaving
+  // (Leave match, Menu, New match) skips the bonus and shows the end card instead of losing the match.
+  var bonusSkip=null;
   function bonusThen(next){
-    var s=stats.shots.filter(function(x){return x.ang>=10&&x.ang<=80;}).pop(),id=matchId;
+    var s=stats.shots.filter(function(x){return x.ang>=10&&x.ang<=80;}).pop(),id=matchId,gone=false;
     if(!s||mode!=='play'){next();return;}
+    function go(){if(gone) return;gone=true;bonusSkip=null;window.SSQ.setExit({label:'Leave match',fn:leaveToMenu});next();}
+    bonusSkip={id:id,fn:function(){if(id!==matchId||gone) return;stats.bonus={tries:0,f:1,pts:0,skipped:true};window.SSQ.close();sync();go();}};
+    window.SSQ.setExit({label:'Skip the bonus',fn:leaveToMenu});
     say('Bonus question about your own last shot: right on the first try doubles your score!');
     window.SSQ.open('shot.P',function(r){
       if(id!==matchId) return;
       var f=BONUS[r.tries]||1;
       stats.bonus={tries:r.tries,f:f,pts:Math.round(stats.score*f)-stats.score};stats.score+=stats.bonus.pts;
-      (stats.ids=stats.ids||[]).push(r.id);logAtt(r,'bonus');sync();next();
+      (stats.ids=stats.ids||[]).push(r.id);logAtt(r,'bonus');sync();go();
     },Math.round(s.v*10)*1000+Math.round(s.ang));
   }
   function showEnd(){
@@ -2975,7 +2982,7 @@ body:not(.mode-board) .board{display:none}
       ['Einstein doll bopped ('+st.dolls+')','+'+st.dolls*PTS.doll],
       ['Path previews earned ('+STREAK+' in a row)',st.previews],
       ['Win bonus ('+LEVELS[matchLevel].name+')','+'+(st.winPts||0)],
-      ['Bonus question on your own shot ('+(!st.bonus?'no shot between 10° and 80°':st.bonus.tries===1?'first try: ×2':st.bonus.tries===2?'second try: ×1.5':'missed')+')','+'+(st.bonus?st.bonus.pts:0)]];
+      ['Bonus question on your own shot ('+(!st.bonus?'no shot between 10° and 80°':st.bonus.skipped?'skipped':st.bonus.tries===1?'first try: ×2':st.bonus.tries===2?'second try: ×1.5':'missed')+')','+'+(st.bonus?st.bonus.pts:0)]];
     var types=Object.keys(TNAMES).filter(function(k){return st.byType[k].n;}).map(function(k){var t=st.byType[k];
       return '<tr><td>'+TNAMES[k]+'</td><td>'+(t.first?t.first+' first try':'')+(t.first&&t.second?', ':'')+(t.second?t.second+' second try':'')+(!t.first&&!t.second?'not yet':'')+' (of '+t.n+')</td></tr>';}).join('');
     // skills: what changed this match, and the one thing to do next (from this device's answers)
@@ -2990,7 +2997,7 @@ body:not(.mode-board) .board{display:none}
       '<div class="next" id="endNext">'+goalHTML(nextGoal(m1))+'</div>'+
       '<div class="row"><button class="btn" id="endAgain">Play again</button>'+
         (missed.length&&!TEST?'<button class="btn ghost" id="endRetry">Retry the '+(missed.length===1?'one':missed.length)+' you missed</button>':'')+
-        '<button class="btn ghost" id="endProg">My progress</button><button class="btn ghost" id="endMenu">Change mode</button></div>'+
+        '<button class="btn ghost" id="endProg">My progress</button><button class="btn ghost" id="endMenu">Main menu</button></div>'+
       '<div id="lbBox"></div>'+
       '<details><summary>Score details</summary>'+
       '<table>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';}).join('')+'</table>'+
@@ -3384,7 +3391,7 @@ body:not(.mode-board) .board{display:none}
     var rk=mpRank(),wait=mpBonusPending().length;
     $('endcard').innerHTML='<h2 id="mpEndH">'+(wait?'Waiting for bonus questions…':over)+'</h2><div>'+TURNS+' round'+(TURNS>1?'s':'')+' · '+mp.n+' tanks</div>'+
       '<div id="mpEndTbl">'+mpEndTable()+'</div><div class="hint" id="endBonusMsg" role="status"></div>'+
-      '<div class="row">'+(mp.room?'<button class="btn" id="endRe">Rematch</button><button class="btn ghost" id="endAgain">New room</button>':'<button class="btn" id="endAgain">Rematch</button>')+'<button class="btn ghost" id="endMenu">Change mode</button></div>'+
+      '<div class="row">'+(mp.room?'<button class="btn" id="endRe">Rematch</button><button class="btn ghost" id="endAgain">New room</button>':'<button class="btn" id="endAgain">Rematch</button>')+'<button class="btn ghost" id="endMenu">'+(mp.room?'Leave room':'Main menu')+'</button></div>'+
       (mp.room?'<div class="hint" id="endReMsg" role="status">Rematch makes a new room with the same rounds'+(mp.wind?' and wind':'')+'; the others get a button to join it.</div>':'')+
       '<details><summary>Every shot</summary>'+rk.map(function(x){return '<div class="label">'+esc(x.t.name)+'</div><table class="shots"><tr><th>#</th><th>Speed</th><th>Launch angle</th><th>Result</th></tr>'+
         x.t.stats.shots.map(function(q,i){return '<tr><td>'+(i+1)+'</td><td>'+(q.v?q.v.toFixed(1)+' m/s':'–')+'</td><td>'+(q.v?Math.round(q.ang)+'°':'–')+'</td><td>'+q.res+'</td></tr>';}).join('')+'</table>';}).join('')+
@@ -3789,6 +3796,10 @@ body:not(.mode-board) .board{display:none}
      with one click). A match counts as started once a question has been answered or a shot taken. */
   function inMatch(){return mode==='play'&&!!tanks&&!over&&(!!mp||turnNo>1||(stats&&stats.n>0)||phase!=='question');}
   function okToLeave(){
+    if(bonusSkip&&bonusSkip.id===matchId){   // solo bonus open: skip it, save the match, show the results
+      if(window.confirm('Skip the bonus question? Your match will be saved and your results shown.')) bonusSkip.fn();
+      return false;
+    }
     if(!inMatch()) return true;
     return window.confirm(mp?(mp.room?'Leave this match? Your tank’s turns will be skipped.':'End this match? It can’t be picked up again.')
       :'End this match? Your score so far won’t be saved.');
