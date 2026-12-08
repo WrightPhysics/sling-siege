@@ -2762,7 +2762,7 @@ body:not(.mode-board) .board{display:none}
      (a hill with small bumps). Multiplayer keeps a hill between each pair of pads (some flat-topped, with two tanks
      sometimes a twin) and may raise the ground under the other pads. All draws come from rand(), so a room's seed
      gives every device the same field. Last, the field is shifted so the left pad stays 2–10 m high (the sling cam
-     sits over the top left) and clamped to 0.5–32 m. ?terrain=NAME picks a shape in mock or ?test. */
+     sits over the top left) and clamped to 0.5–34 m. ?terrain=NAME picks a shape in mock or ?test. */
   var TERRAINS=['hill','twin','mesa','step','bowl','rugged'];
   var TERRAIN_Q=((window.SSLB&&SSLB.mock)||TEST)?((location.search.match(/[?&]terrain=([a-z]+)/)||[])[1]||''):'',terrStyle='';
   function makeTerrain(){
@@ -2772,25 +2772,25 @@ body:not(.mode-board) .board{display:none}
       var px0=MP_PADS[mp.n];terrStyle='mp';
       // steep, narrow hills (Richard: steeper is more interesting), so lobs pay off
       for(j=0;j+1<px0.length;j++){
-        var hq={x:(px0[j]+px0[j+1])/2+rand(-2.5,2.5),h:mp.n>2?rand(8,15):rand(12,22),w:mp.n>2?rand(3.2,4.8):rand(5,8),k:2};
+        var hq={x:(px0[j]+px0[j+1])/2+rand(-2.5,2.5),h:mp.n>2?rand(12,22):rand(16,26),w:mp.n>2?rand(3.6,5.4):rand(5.5,8.5),k:2};
         if(rand(0,1)<0.3){hq.k=4;hq.h*=0.75;hq.w*=1.3;}   // flat-topped: lower and wider, so it isn't a tower
         if(mp.n===2&&rand(0,1)<0.3){var gap=rand(5,7);bumps.push({x:hq.x-gap,h:hq.h*rand(0.7,0.95),w:hq.w*0.6,k:2},{x:hq.x+gap,h:hq.h*rand(0.7,0.95),w:hq.w*0.6,k:2});}
         else bumps.push(hq);
       }
-      for(j=1;j<px0.length;j++) if(rand(0,1)<0.5) bumps.push({x:px0[j],h:rand(2,7),w:rand(7,10),k:2});   // raised ground under this pad
+      for(j=1;j<px0.length;j++) if(rand(0,1)<0.5) bumps.push({x:px0[j],h:rand(4,12),w:rand(7,10),k:2});   // raised ground under this pad
     } else {
       terrStyle=TERRAINS.indexOf(TERRAIN_Q)>=0?TERRAIN_Q:TERRAINS[Math.min(5,Math.floor(rand(0,6)))];
-      if(terrStyle==='hill') bumps.push({x:rand(42,58),h:rand(4,16),w:rand(6,12),k:2});
-      else if(terrStyle==='twin') bumps.push({x:rand(33,43),h:rand(5,14),w:rand(3.5,7),k:2},{x:rand(57,67),h:rand(5,14),w:rand(3.5,7),k:2});
-      else if(terrStyle==='mesa') bumps.push({x:rand(42,58),h:rand(6,12),w:rand(8,14),k:6});
+      if(terrStyle==='hill') bumps.push({x:rand(42,58),h:rand(10,26),w:rand(6,12),k:2});
+      else if(terrStyle==='twin') bumps.push({x:rand(33,43),h:rand(9,22),w:rand(3.5,7),k:2},{x:rand(57,67),h:rand(9,22),w:rand(3.5,7),k:2});
+      else if(terrStyle==='mesa') bumps.push({x:rand(42,58),h:rand(10,20),w:rand(8,14),k:6});
       else if(terrStyle==='step'){
-        st={s:rand(0,1)<0.7?rand(4,11):-rand(3,6),x:rand(48,66),w:rand(1.5,4)};
-        if(rand(0,1)<0.5) bumps.push({x:rand(32,44),h:rand(3,9),w:rand(3,6),k:2});
+        st={s:rand(0,1)<0.7?rand(8,18):-rand(3,6),x:rand(48,66),w:rand(1.5,4)};
+        if(rand(0,1)<0.5) bumps.push({x:rand(32,44),h:rand(6,16),w:rand(3,6),k:2});
       } else if(terrStyle==='bowl'){
-        base+=rand(3,5);bumps.push({x:50+rand(-6,6),h:-rand(4,7),w:rand(14,20),k:2},{x:50+rand(-5,5),h:rand(2,7),w:rand(3,5),k:2});
+        base+=rand(3,5);bumps.push({x:50+rand(-6,6),h:-rand(4,7),w:rand(14,20),k:2},{x:50+rand(-5,5),h:rand(8,18),w:rand(3,5),k:2});
       } else {   // rugged
-        bumps.push({x:rand(42,58),h:rand(5,12),w:rand(5,9),k:2});
-        for(j=0,nb=Math.floor(rand(4,7));j<nb;j++) bumps.push({x:rand(22,78),h:rand(1.5,4.5),w:rand(1.5,3.5),k:2});
+        bumps.push({x:rand(42,58),h:rand(10,20),w:rand(5,9),k:2});
+        for(j=0,nb=Math.floor(rand(4,7));j<nb;j++) bumps.push({x:rand(22,78),h:rand(2.5,7),w:rand(1.5,3.5),k:2});
       }
     }
     var f=function(x){
@@ -2809,10 +2809,10 @@ body:not(.mode-board) .board{display:none}
       });
       terr[i]=y;
     }
-    // keep the left pad 2–10 m high, and the whole field 0.5–32 m
+    // keep the left pad 2–10 m high, and the whole field 0.5–34 m
     var sh=pads[0].y>10?pads[0].y-10:pads[0].y<2?pads[0].y-2:0;
-    for(i=0;i<NX;i++) terr[i]=Math.max(0.5,Math.min(32,terr[i]-sh));
-    pads.forEach(function(p){p.y=Math.max(0.5,Math.min(32,p.y-sh));});
+    for(i=0;i<NX;i++) terr[i]=Math.max(0.5,Math.min(34,terr[i]-sh));
+    pads.forEach(function(p){p.y=Math.max(0.5,Math.min(34,p.y-sh));});
     return pads;
   }
   function newMatch(){
