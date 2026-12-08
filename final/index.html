@@ -217,6 +217,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:.9r
 .sketch .mmlab{fill:var(--ink);font-family:var(--font)} .sketch .mmlab-arr{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round}
 .sketch .vel line{stroke:var(--vel)} .sketch .vel polygon{fill:var(--vel)}
 .sketch .velx line{stroke:var(--hx)} .sketch .velx polygon{fill:var(--hx)} .sketch .vely line{stroke:var(--hy)} .sketch .vely polygon{fill:var(--hy)} .sketch .mmx{fill:var(--hx)} .sketch .mmy{fill:var(--hy)}
+.sketch .arv{fill:var(--accent);opacity:.14} .sketch .dot-v{fill:var(--accent)}
 .sketch .ty{fill:var(--hy)} .sketch .tx{fill:var(--hx)} .sketch .ary{fill:var(--hy);opacity:.16} .sketch .arx{fill:var(--hx);opacity:.16} .sketch .dot-y{fill:var(--hy)}
 .cy{color:var(--hy)} .cx{color:var(--hx)}
 .sketch .pgx{fill:none;stroke:var(--hx);stroke-width:3;stroke-linejoin:round} .sketch .pgy{fill:none;stroke:var(--hy);stroke-width:3;stroke-linejoin:round}
@@ -1202,7 +1203,8 @@ body:not(.mode-board) .board{display:none}
     return {sc:sc,model:sc.model,title:'Pick the FBD',prompt:'Which is the correct free body diagram for the '+sc.obj+'?',
       left:leftFor(sc),kind:'choice',choices:shuffle(choices),
       explain:'Only real interactions: Earth’s pull and a force from each thing touching the '+sc.obj+'. '+
-        (sc.model==='B'?'The velocity isn’t changing, so the lengths balance: Σ<i>F</i> = 0.':'The lengths show Σ<i>F</i> pointing '+(sc.model==='C'?'toward the center':'the way the velocity is changing')+'.')};
+        (sc.model==='B'?'The velocity isn’t changing, so the lengths balance: Σ<i>F</i> = 0.':'The lengths don’t balance. '+caseOf(sc)),
+      after:afterDiag(sc,{vad:true})};
   }
   function vadQ(sc){
     var fs=sc.forces,sum=sumOf(fs),o={w:220,h:190},list=[],nonG=fs.filter(notG);
@@ -1241,11 +1243,72 @@ body:not(.mode-board) .board{display:none}
     return {sc:sc,model:sc.model,title:'Pick the VAD',prompt:'You have been provided the FBD of the '+sc.obj+'. Which VAD (vector addition diagram) is correct?',
       left:leftFor(sc,fbd),kind:'choice',choices:shuffle(list),
       explain:sc.model==='B'?'Add the forces head to tail without turning them. Balanced forces end where they started: Σ<i>F</i> = 0.'
-        :'Add the forces head to tail without turning them; Σ<i>F</i> runs from the first tail to the last head.'};
+        :'Add the forces head to tail without turning them; Σ<i>F</i> runs from the first tail to the last head. '+caseOf(sc),
+      after:afterDiag(sc,{})};
   }
   var VEC={F:{name:SF,cls:'net',word:'Σ<i>F</i>'},a:{name:AV,cls:'acc',word:'the acceleration <i>a</i>'},v:{name:VV,cls:'vel',word:'the velocity <i>v</i>'}};
   function snap(d){var deg=Math.round(Math.atan2(d[1],d[0])/D2/45)*45;return ((deg%360)+360)%360;}
   function zeroSum(fs){var s=sumOf(fs),big=0;fs.forEach(function(f){big=Math.max(big,f.mag);});return Math.hypot(s[0],s[1])<1e-6*big;}
+  /* Naming the case (instructor review 12/7): every Which way?, FBD and VAD answer ends "so ΣF and a⃗ point ___", and the
+     answer shows the diagrams with ΣF (orange), a⃗ (red) and v⃗ (green) side by side. */
+  var DIRW={0:'right',45:'up and to the right',90:'up',135:'up and to the left',180:'left',225:'down and to the left',270:'down',315:'down and to the right'};
+  function dirWord(d){var deg=Math.atan2(d[1],d[0])/D2,sn=snap(d),off=Math.abs(((deg-sn)%360+540)%360-180);return off<3?DIRW[sn]:'';}   // only when it is a whole compass direction
+  function caseOf(sc){
+    var s=sumOf(sc.forces),A=vec('a'),V=vec('v'),both=SF+' and '+A;
+    if(zeroSum(sc.forces)) return (sc.v?'Constant velocity':'At rest')+': the velocity isn’t changing, so '+SF+' = 0 and '+A+' = 0.';
+    var w=dirWord(s),p=w?' ('+w+')':'';
+    if(sc.model==='P') return 'Only gravity acts, so '+both+' point straight down.';
+    if(sc.model==='C') return 'Changing direction at a steady speed, so '+both+' point toward the center'+p+'.';
+    if(sc.v){var dd=dot(s,sc.v);
+      if(dd>1e-9) return 'Speeding up, so '+both+' point along '+V+p+'.';
+      if(dd<-1e-9) return 'Slowing down, so '+both+' point opposite '+V+p+'.';}
+    return both+' point '+(w||'where the forces add up')+'.';
+  }
+  // ΣF, a⃗ and v⃗ each in its own cell, from a dot (directions only; the lengths mean nothing here)
+  function sfaSVG(sc){
+    var zero=zeroSum(sc.forces),s=unit(sumOf(sc.forces)),out='';
+    var cells=[['Σ<tspan font-style="italic">F</tspan>','net',zero?null:s],['<tspan font-style="italic">a</tspan>⃗','acc',zero?null:s],
+      ['<tspan font-style="italic">v</tspan>⃗','vel',sc.v?unit(sc.v):null]];
+    cells.forEach(function(c,i){
+      var cx=45+i*90,cy=56;out+='<circle class="dotc" cx="'+cx+'" cy="'+cy+'" r="3.5"/>';
+      out+='<text class="sk-txt" x="'+cx+'" y="16" text-anchor="middle" font-size="15" font-weight="700">'+c[0]+'</text>';
+      if(c[2]) out+=fArrow(cx,cy,cx+c[2][0]*36,cy-c[2][1]*36,3.2,c[1]);
+      else out+='<text class="sk-txt" x="'+cx+'" y="'+(cy+28)+'" text-anchor="middle" font-size="12">'+(i===2&&sc.model==='C'?'into the page':'= 0')+'</text>';
+    });
+    return svg(270,98,out,'diag');
+  }
+  // "From the VAD: ΣF = F_TBR − F_fBG" for a solve whose forces all lie along ΣF or across it (instructor review 12/7);
+  // angled VADs (PIG, RAMP) already read their triangle in the steps. [html, tex] or null.
+  function vadLine(sc){
+    var s=sumOf(sc.forces);if(zeroSum(sc.forces)) return null;var u=unit(s),pos=[],neg=[];
+    for(var i=0;i<sc.forces.length;i++){var f=sc.forces[i],c=dot(unit(f.d),u);
+      if(c>0.99) pos.push(f.sub); else if(c<-0.99) neg.push(f.sub); else if(Math.abs(c)>0.01) return null;}
+    if(!pos.length) return null;
+    return ['From the VAD: '+SF+' = '+pos.map(F).join(' + ')+neg.map(function(x){return ' − '+F(x);}).join('')+'.',
+      'From the VAD: \\(\\Sigma F='+pos.map(function(x){return 'F_{'+x+'}';}).join('+')+neg.map(function(x){return '-F_{'+x+'}';}).join('')+'\\).'];
+  }
+  // the diagrams shown once a Which way? / FBD / VAD question is answered
+  function afterDiag(sc,o){
+    o=o||{};var d=[];
+    if(o.fbd&&!sc.noFBD) d.push(['FBD',fbdSVG(sc.forces,{w:200,h:170,surface:sc.surface})]);
+    if(o.vad&&!sc.noVAD) d.push(['VAD',vadSVG(sc.forces,{w:200,h:170})]);
+    d.push([zeroSum(sc.forces)?'Σ<i>F</i> = 0, '+vec('a')+' = 0':'Σ<i>F</i> and '+vec('a')+' point the same way',sfaSVG(sc)]);
+    return solDiag(d);   // the case itself is said in the feedback line above
+  }
+  // what a wrong Which way? pick means (from dialTag), said on both wrong tries
+  function dialMsg(q,tag){
+    var sc=q.sc,A=vec('a'),V=vec('v');
+    if(tag==='zero') return q.vec==='v'?'It is moving, so its velocity isn’t zero.':'Its velocity is changing, so this isn’t zero.';
+    if(tag==='alongv') return 'That is the way it is moving ('+V+'). '+SF+' and '+A+' point along '+V+' only when it is speeding up in a straight line.';
+    if(tag==='alongf') return 'That is the way '+SF+' and '+A+' point. '+V+' points the way it is moving at this moment.';
+    if(tag==='opposite'){
+      if(q.vec==='v') return 'That is backward: check which way it is going.';
+      if(sc.model==='C') return 'That points away from the center. Nothing pulls the '+sc.obj+' outward: '+SF+' points toward the center.';
+      if(sc.model==='P') return 'That is backward: Earth pulls down.';
+      return 'That is backward. Is it speeding up or slowing down?';
+    }
+    return '';
+  }
   function dirQ(sc){
     var w=pick(sc.dirs),zero=zeroSum(sc.forces);
     var deg=w==='v'?(sc.v?snap(sc.v):'zero'):(zero?'zero':snap(unit(sumOf(sc.forces))));
@@ -1257,12 +1320,12 @@ body:not(.mode-board) .board{display:none}
     else if(sc.model==='C') why='In uniform circular motion Σ<i>F</i> (and so <i>a</i>) points toward the center of the circle.';
     else why='Speeding up: Σ<i>F</i> and <i>a</i> point the same way as <i>v</i>. Slowing down: opposite to <i>v</i>.';
     return {sc:sc,model:sc.model,title:'Which way?',prompt:'Which way does '+VEC[w].word+' point at this moment?',
-      left:leftFor(sc),kind:'dial',vec:w,ans:deg,explain:why,why:why};
+      left:leftFor(sc),kind:'dial',vec:w,ans:deg,explain:w==='v'?why+' '+caseOf(sc):(sc.model==='C'||sc.model==='U')&&!sc.dirWhy?caseOf(sc):why,why:why,after:afterDiag(sc,{fbd:true,vad:true})};
   }
   function solveQ(sc){
     var s=sc.solve;
     return {sc:sc,model:sc.model,title:'Solve it',prompt:'Find '+s.ask+'. Start from Σ<i>F</i> = <i>ma</i>.',
-      left:leftFor(sc),kind:'num',val:s.val,unit:s.unit,abs:s.abs,hint:s.hint,steps:s.steps,tex:s.tex};
+      left:leftFor(sc),kind:'num',val:s.val,unit:s.unit,abs:s.abs,hint:/VAD/.test(s.hint)?s.hint:'Sketch the FBD and VAD first. '+s.hint,steps:s.steps,tex:s.tex};
   }
   /* ID → FBD forces (BFPM): the interaction diagram with the system boundary; which forces go on the FBD? */
   function keyNames(sc){var o={};sc.key.split(',').forEach(function(p){var m=p.trim().match(/^(\w) = (.+)$/);if(m) o[m[1]]=m[2].replace(/ \(.*\)$/,'');});return o;}
@@ -1323,8 +1386,8 @@ body:not(.mode-board) .board{display:none}
       a1=Math.min(a1,3);
       steps.push('Total = <b>'+ans(area)+' m</b>');
       rows.push('\\text{Total:}\\quad&'+BX(ans(area),'m'));q.tex=['Displacement = area under the '+Mt('v')+'–'+Mt('t')+' graph (trapezoids):'+AL(rows)];
-      q.prompt='How far does the cart travel from <i>t</i> = '+t[a0]+' s to <i>t</i> = '+t[a1]+' s?';
-      q.val=area;q.unit='m';q.hint='The distance is the area under the graph: split it into rectangles and triangles (or trapezoids).';q.steps=steps;
+      q.prompt='What is the cart’s displacement from <i>t</i> = '+t[a0]+' s to <i>t</i> = '+t[a1]+' s?';   // the steps say displacement (review 12/7: it asked “how far”)
+      q.val=area;q.unit='m';q.hint='The displacement is the area under the graph: split it into rectangles and triangles (or trapezoids).';q.steps=steps;
     } else {
       var aStep='<i>a</i> = slope = Δ<i>v</i>/Δ<i>t</i> = ('+v[k+1]+' − '+v[k]+' m/s) / ('+t[k+1]+' − '+t[k]+' s) = ';
       var aRows=['a&=\\frac{\\Delta v}{\\Delta t}','&=\\frac{'+Qt(v[k+1],'m/s')+'-'+Qt(v[k],'m/s')+'}{'+Qt(t[k+1],'s')+'-'+Qt(t[k],'s')+'}'];
@@ -1412,6 +1475,50 @@ body:not(.mode-board) .board{display:none}
       out+=words('slope = '+sv('a','x')+' = 0',x1,r1(Y(v0)-7),'end',11).replace('sk-txt','sk-txt '+tc);
       if(o.area) out+=words('area = Δ'+sv('x'),(X(0)+X(tf))/2,r1((y0+Y(v0))/2+4),'middle',12);
     }
+    return svg(W,H,out,'sketch');
+  }
+  /* Annotated v–t graph for UAPM worked solutions (instructor review 12/7: "Solve the motion" said "sketch the v–t
+     graph" but drew none). One straight line from v0 with slope a for tf s. o.area 'all' | 'up' (to v = 0) shades
+     the area and labels it Δx (or o.areaLab); o.top marks v = 0; o.tfLab the end time as shown in the steps. */
+  function lineVtSVG(v0,a,tf,o){
+    o=o||{};var W=320,H=190,x0=40,x1=W-38,yT=24,yB=H-18,vend=v0+a*tf,tu=a?-v0/a:0;
+    var hi=Math.max(0,v0,vend),lo=Math.min(0,v0,vend),span=hi-lo||1;hi+=(o.area==='up'?0.45:0.22)*span;   // a toss: room above for the rise label
+    lo-=(lo<0?0.12:0.02)*span;
+    function X(t){return x0+t/tf*(x1-x0);}function Y(v){return yB-(v-lo)/(hi-lo)*(yB-yT);}
+    function sv(sym,sub){return '<tspan font-style="italic">'+sym+'</tspan>'+(sub?'<tspan font-size="75%" dy="0.3em">'+sub+'</tspan><tspan dy="-0.3em">​</tspan>':'');}
+    var y0=Y(0),out='';
+    if(o.area){var te=o.area==='up'?tu:tf;out+='<polygon class="arv" points="'+r1(X(0))+','+r1(y0)+' '+r1(X(0))+','+r1(Y(v0))+' '+r1(X(te))+','+r1(Y(v0+a*te))+' '+r1(X(te))+','+r1(y0)+'"/>';}
+    out+='<line class="axis" x1="'+x0+'" y1="'+(yB+6)+'" x2="'+x0+'" y2="'+(yT-12)+'"/><line class="axis" x1="'+x0+'" y1="'+r1(y0)+'" x2="'+(x1+34)+'" y2="'+r1(y0)+'"/>';
+    out+=words('<tspan font-style="italic">v</tspan> (m/s)',x0+6,13,'start',12)+words('<tspan font-style="italic">t</tspan> (s)',x1+34,r1(y0+15),'end',12);
+    out+='<line class="vt" x1="'+r1(X(0))+'" y1="'+r1(Y(v0))+'" x2="'+r1(X(tf))+'" y2="'+r1(Y(vend))+'"/>';
+    out+=words(sv('v','0')+' = '+(v0?mn(num(v0))+' m/s':'0'),x0+8,r1(!v0?y0+15:a>0?Y(v0)+17:Y(v0)-7),'start',12);   // from rest: below the axis, off the line
+    out+='<line class="grid" x1="'+r1(X(tf))+'" y1="'+r1(y0)+'" x2="'+r1(X(tf))+'" y2="'+r1(Y(vend))+'" stroke-dasharray="3 3"/>';
+    if(Math.abs(vend)>1e-9) out+=words(mn(o.vendLab||mid(vend))+' m/s',X(tf),r1(vend<0?Y(vend)+15:Y(vend)-7),'end',11);
+    out+=words((o.tfLab||mid(tf))+' s',X(tf)-4,vend<0?r1(y0-6):r1(y0+14),'end',11);
+    if(o.top&&v0>0&&vend<0) out+='<circle class="dot-v" cx="'+r1(X(tu))+'" cy="'+r1(y0)+'" r="3.5"/>'+words('top: '+sv('v')+' = 0 at '+mid(tu)+' s',X(tu)+8,r1(y0-7),'start',11);
+    out+=words('slope = '+sv('a')+' = '+mn(num(a))+' m/s/s',a<0?x1-2:x0+8,a<0?r1(yT+2):r1(yT+10),a<0?'end':'start',11);   // in the empty corner
+    if(o.area){var te2=o.area==='up'?tu:tf,lab=o.areaLab||'area = Δ'+sv('x');
+      if(X(te2)-x0>90&&y0-Y(Math.max(v0,v0+a*te2*0.42))>40) out+=words(lab,X(te2*0.42),r1((y0+Y(v0+a*te2*0.42))/2+4),'middle',11);
+      else out+=words('shaded '+lab,x0+8,r1(Y(v0)-24),'start',11);}   // a thin sliver: the label goes above it
+    if(o.top&&v0>0&&vend<0&&X(tf)-X(tu)>60) out+=words('area = fall',X(tu+(tf-tu)*0.6),r1(y0+(Y(vend)-y0)*0.3+4),'middle',11);
+    return svg(W,H,out,'sketch');
+  }
+  /* x–t graph of two carts for "When do they meet?" (instructor review 12/7): each cart's position line, and the
+     crossing marked: there x_A = x_B. Cart A solid, cart B dashed; tLab and xLab are the values the steps show. */
+  function meetXtSVG(xA,vA,xB,vB,t,tLab,xLab){
+    var W=320,H=200,x0=44,x1=W-30,yT=24,yB=H-22,tmax=Math.max(2,t*1.35),xm=xA+vA*t;
+    var ys=[xA,xB,xA+vA*tmax,xB+vB*tmax,0],hi=Math.max.apply(null,ys),lo=Math.min.apply(null,ys),sp=hi-lo||1;hi+=0.1*sp;lo-=0.1*sp;
+    function X(q){return x0+q/tmax*(x1-x0);}function Y(x){return yB-(x-lo)/(hi-lo)*(yB-yT);}
+    function sv(sym,sub){return '<tspan font-style="italic">'+sym+'</tspan>'+(sub?'<tspan font-size="75%" dy="0.3em">'+sub+'</tspan><tspan dy="-0.3em">​</tspan>':'');}
+    var out='<line class="axis" x1="'+x0+'" y1="'+(yB+4)+'" x2="'+x0+'" y2="'+(yT-12)+'"/><line class="axis" x1="'+x0+'" y1="'+r1(Y(0))+'" x2="'+(x1+16)+'" y2="'+r1(Y(0))+'"/>';
+    out+=words('<tspan font-style="italic">x</tspan> (m)',x0+6,13,'start',12)+words('<tspan font-style="italic">t</tspan> (s)',x1+16,r1(Y(0)+15),'end',12)+words('0',x0-5,r1(Y(0)+4),'end',11);
+    out+='<line class="vt" x1="'+r1(X(0))+'" y1="'+r1(Y(xA))+'" x2="'+r1(X(tmax))+'" y2="'+r1(Y(xA+vA*tmax))+'"/>';
+    out+='<line class="vt" stroke-dasharray="7 5" x1="'+r1(X(0))+'" y1="'+r1(Y(xB))+'" x2="'+r1(X(tmax))+'" y2="'+r1(Y(xB+vB*tmax))+'"/>';
+    out+=words(sv('x','A')+' (A)',X(tmax)+3,r1(Y(xA+vA*tmax)+4),'start',11)+words(sv('x','B')+' (B)',X(tmax)+3,r1(Y(xB+vB*tmax)+4),'start',11);
+    out+=words(mn(num(xA))+' m',x0-5,r1(Y(xA)+4),'end',11)+words(mn(num(xB))+' m',x0-5,r1(Y(xB)+4),'end',11);
+    out+='<line class="grid" stroke-dasharray="3 3" x1="'+r1(X(t))+'" y1="'+r1(Y(xm))+'" x2="'+r1(X(t))+'" y2="'+r1(Y(0))+'"/><circle class="dot-v" cx="'+r1(X(t))+'" cy="'+r1(Y(xm))+'" r="4.5"/>';
+    out+=words(tLab+' s',X(t),r1(Y(0)+(Y(xm)>Y(0)?-6:14)),'middle',11);
+    out+=words('they meet: '+sv('x','A')+' = '+sv('x','B')+(xLab!==null?' = '+mn(xLab)+' m':''),X(t)+(X(t)>W/2?-8:8),r1(Y(xm)-10),X(t)>W/2?'end':'start',11);
     return svg(W,H,out,'sketch');
   }
   function solDiag(list){return '<div class="sol-diag">'+list.map(function(d){return '<div><span class="label" style="text-transform:none">'+d[0]+'</span>'+d[1]+'</div>';}).join('')+'</div>';}
@@ -1639,14 +1746,15 @@ body:not(.mode-board) .board{display:none}
       'They meet when '+VX+'<sub>A</sub> = '+VX+'<sub>B</sub>: '+sgn(vA,'m/s')+'<i>t</i> + '+sgn(xA,'m')+' = '+sgn(vB,'m/s')+'<i>t</i> + '+sgn(xB,'m'),
       '<i>t</i> = ('+num(xB)+' m − '+sgn(xA,'m')+') / ('+num(vA)+' m/s − '+sgn(vB,'m/s')+') = '+(askX?mid(t)+' s':'<b>'+ans(t)+' s</b>')];
     if(askX) steps.push(VX+' = '+sgn(vA,'m/s')+'('+mid(t)+' s) + '+sgn(xA,'m')+' = <b>'+ans(vA*pv(mid(t))+xA)+' m</b>');
+    var diag=solDiag([['1 · <i>x–t</i> graph: each cart’s line; they meet where the lines cross',meetXtSVG(xA,vA,xB,vB,t,askX?mid(t):ans(t),askX?ans(vA*pv(mid(t))+xA):null)]])+'<div class="label">2 · Solve</div>';
     function lin(vv,xx){return '('+Qt(vv,'m/s')+')\\,t'+(xx?(xx<0?'-'+Qt(-xx,'m'):'+'+Qt(xx,'m')):'');}
-    var tex=['A position equation for each cart, '+Mt('x=v\\,t+x_0')+':'+AL(['x_A&='+lin(vA,xA),'x_B&='+lin(vB,xB)]),
-      'They meet when '+Mt('x_A=x_B')+':'+AL([lin(vA,xA)+'&='+lin(vB,xB),'t&=\\frac{'+Qt(xB,'m')+'-('+Qt(xA,'m')+')}{'+Qt(vA,'m/s')+'-('+Qt(vB,'m/s')+')}','&='+(askX?Qt(mid(t),'s'):BX(ans(t),'s'))])];
-    if(askX) tex.push('Put that time into cart A’s equation:'+AL(['x&=('+Qt(vA,'m/s')+')('+Qt(mid(t),'s')+')'+(xA?(xA<0?'-'+Qt(-xA,'m'):'+'+Qt(xA,'m')):''),'&='+BX(ans(vA*pv(mid(t))+xA),'m')]));
+    var tex=['A position equation for each cart, '+Mt('\\vec x=\\vec v\\,t+\\vec x_0')+':'+AL(['\\vec x_A&='+lin(vA,xA),'\\vec x_B&='+lin(vB,xB)]),
+      'They meet when '+Mt('\\vec x_A=\\vec x_B')+':'+AL([lin(vA,xA)+'&='+lin(vB,xB),'t&=\\frac{'+Qt(xB,'m')+'-('+Qt(xA,'m')+')}{'+Qt(vA,'m/s')+'-('+Qt(vB,'m/s')+')}','&='+(askX?Qt(mid(t),'s'):BX(ans(t),'s'))])];
+    if(askX) tex.push('Put that time into cart A’s equation:'+AL(['\\vec x_A&=('+Qt(vA,'m/s')+')('+Qt(mid(t),'s')+')'+(xA?(xA<0?'-'+Qt(-xA,'m'):'+'+Qt(xA,'m')):''),'&='+BX(ans(vA*pv(mid(t))+xA),'m')]));
     return {sc:null,model:'V',title:'Two carts',kind:'num',
       left:'<p>Two carts roll at constant speeds on a long, straight track. At clock reading <i>t</i> = 0 s, cart A is at '+VX+' = '+sgn(xA,'m')+' moving to the right at '+vA+' m/s, and cart B is at '+VX+' = '+sgn(xB,'m')+' moving to the '+(vB>0?'right':'left')+' at '+Math.abs(vB)+' m/s. Right is positive.</p>'+trackSk(xA,xB,vA,vB),
       prompt:askX?'Where are the carts when they meet? Give the position '+VX+' (use a minus sign for left of 0).':'At what clock reading do the carts meet?',
-      val:askX?x:t,unit:askX?'m':'s',hint:'Write a position equation for each cart, '+VX+' = '+VVv+'<i>t</i> + '+VX0+', then set them equal.',steps:steps,tex:tex};
+      val:askX?x:t,unit:askX?'m':'s',hint:'Sketch the <i>x–t</i> graph: one straight line for each cart. They meet where the lines cross, so write a position equation for each cart, '+VX+' = '+VVv+'<i>t</i> + '+VX0+', and set them equal.',steps:steps,tex:tex,diag:diag};
   }
   function buildingSk(h,H){
     var gy=176,k=140/H,top=gy-h*k,peak=gy-H*k;
@@ -1661,18 +1769,20 @@ body:not(.mode-board) .board{display:none}
       q.left='<p>A car moving at '+v0+' m/s brakes with a steady acceleration of '+aa+' '+MPSS+' (opposite to its motion) until it stops.</p>';
       q.prompt=askD?'How far does the car travel while braking?':'How long does it take the car to stop?';
       q.val=askD?d:t;q.unit=askD?'m':'s';
-      q.hint='Sketch the <i>v–t</i> graph: a straight line from '+v0+' m/s down to 0. The slope is the acceleration'+(askD?' and the distance is the area under it.':'.');
-      q.steps=['Sketch the <i>v–t</i> graph: a straight line from '+v0+' m/s down to 0 m/s.',
-        'Slope = <i>a</i>, so Δ<i>t</i> = Δ<i>v</i> / <i>a</i> = ('+v0+' m/s) / ('+aa+' '+MPSS+') = '+(askD?mid(t)+' s':'<b>'+ans(t)+' s</b>')];
+      q.hint='Sketch the <i>v–t</i> graph: a straight line from '+v0+' m/s down to 0. Its slope is the acceleration, (−'+aa+' '+MPSS+')'+(askD?', and the distance is the area under it.':'.');
+      q.diag=solDiag([['1 · <i>v–t</i> graph',lineVtSVG(v0,-aa,t,{area:askD?'all':null,tfLab:askD?mid(t):null})]])+'<div class="label">2 · Solve</div>';
+      q.steps=['Sketch the <i>v–t</i> graph: a straight line from '+v0+' m/s down to 0 m/s. Its slope is <i>a</i> = (−'+aa+' '+MPSS+'), negative because the car slows down while moving in the + direction.',
+        'Slope = <i>a</i>, so Δ<i>t</i> = Δ<i>v</i> / <i>a</i> = (0 − '+v0+' m/s) / (−'+aa+' '+MPSS+') = '+(askD?mid(t)+' s':'<b>'+ans(t)+' s</b>')];
       if(askD) q.steps.push('Distance = area under the <i>v–t</i> graph = ½('+mid(t)+' s)('+v0+' m/s) = <b>'+ans(0.5*pv(mid(t))*v0)+' m</b>');
-      q.tex=['Sketch the '+Mt('v')+'–'+Mt('t')+' graph: a straight line from '+Mt(Qt(v0,'m/s'))+' down to '+Mt(Qt(0,'m/s'))+'. Its slope is the acceleration:'+
-        AL(['\\Delta t&=\\frac{\\Delta v}{a}=\\frac{'+Qt(v0,'m/s')+'}{'+Qt(aa,'\\mpss')+'}','&='+(askD?Qt(mid(t),'s'):BX(ans(t),'s'))])];
+      q.tex=['Sketch the '+Mt('v')+'–'+Mt('t')+' graph: a straight line from '+Mt(Qt(v0,'m/s'))+' down to '+Mt(Qt(0,'m/s'))+'. Its slope is the acceleration, '+Mt('a=('+Qt(-aa,'\\mpss')+')')+':'+
+        AL(['\\Delta t&=\\frac{\\Delta v}{a}=\\frac{0-'+Qt(v0,'m/s')+'}{'+Qt(-aa,'\\mpss')+'}','&='+(askD?Qt(mid(t),'s'):BX(ans(t),'s'))])];
       if(askD) q.tex.push('Distance = area under the '+Mt('v')+'–'+Mt('t')+' graph (a triangle):'+AL(['\\Delta x&=\\tfrac12('+Qt(mid(t),'s')+')('+Qt(v0,'m/s')+')','&='+BX(ans(0.5*pv(mid(t))*v0),'m')]));
     } else if(kind==='speed'){
       var v1=pick([0,2,4,5,6,8]),T=pick([2,3,4,5,6]),aa2=pick([1,1.5,2,2.5,3]),v2=v1+aa2*T,askA=R()<0.5,dist=(v1+v2)/2*T;
       q.left='<p>A runner speeds up steadily from '+num(v1)+' m/s to '+num(v2)+' m/s in '+T+' s, moving in a straight line.</p>';
       q.prompt=askA?'What is the runner’s acceleration?':'How far does the runner go in those '+T+' s?';
       q.val=askA?aa2:dist;q.unit=askA?MPSS:'m';
+      q.diag=solDiag([['1 · <i>v–t</i> graph',lineVtSVG(v1,aa2,T,{area:askA?null:'all',tfLab:String(T)})]])+'<div class="label">2 · Solve</div>';
       q.hint='Sketch the <i>v–t</i> graph. '+(askA?'The acceleration is its slope, Δ<i>v</i>/Δ<i>t</i>.':'The distance is the area under it (a trapezoid, or a rectangle plus a triangle).');
       q.steps=askA?['Acceleration = slope of the <i>v–t</i> graph = Δ<i>v</i>/Δ<i>t</i> = ('+num(v2)+' − '+num(v1)+' m/s) / ('+T+' s) = <b>'+num(aa2)+' '+MPSS+'</b>']
         :['Distance = area under the <i>v–t</i> graph (a trapezoid)','= ½('+num(v1)+' m/s + '+num(v2)+' m/s)('+T+' s) = <b>'+ans(dist)+' m</b>'];
@@ -1689,18 +1799,20 @@ body:not(.mode-board) .board{display:none}
         s.push('Highest point above the ground: '+num(h)+' m + '+ans(rise)+' m = '+(what==='top'?'<b>'+ans(H)+' m</b>':ans(H)+' m'));
         if(what==='top'){q.prompt='How high above the ground does the ball get?';q.val=H;q.unit='m';}
         else {
-          s.push('From the top it falls '+mid(H)+' m from rest: (−'+mid(H)+' m) = ½(−10 '+MPSS+')<i>t</i>², so <i>t</i> = √(2 · '+mid(H)+' m / 10 '+MPSS+') = '+mid(td)+' s');
+          s.push('From the top it falls '+mid(H)+' m from rest. On the <i>v–t</i> graph the fall is the triangle below the <i>t</i> axis: area = ½(<i>t</i>)(10 '+MPSS+' · <i>t</i>) = '+mid(H)+' m, so <i>t</i> = √(2 · '+mid(H)+' m / 10 '+MPSS+') = '+mid(td)+' s');
           if(what==='land'){q.prompt='At what clock reading does the ball hit the ground? (It is thrown at <i>t</i> = 0 s.)';q.val=tu+td;q.unit='s';s.push('Total: '+mid(tu)+' s + '+mid(td)+' s = <b>'+ans(pv(mid(tu))+pv(mid(td)))+' s</b>');}
           else {q.prompt='How fast is the ball moving just before it hits the ground?';q.val=10*td;q.unit='m/s';q.abs=true;s.push(VVv+' = (−10 '+MPSS+')('+mid(td)+' s) = −'+ans(10*pv(mid(td)))+' m/s, so the speed is <b>'+ans(10*pv(mid(td)))+' m/s</b>');}
         }
       }
-      q.steps=s;q.hint='At the top the velocity is zero. Use the <i>v–t</i> graph: the slope is −10 '+MPSS+' and the area is the displacement.';
+      q.steps=s;q.hint='Sketch the <i>v–t</i> graph: it starts at +'+u+' m/s with slope −10 '+MPSS+' and crosses zero at the top. The areas are the displacements.';
+      var tEnd=what==='tup'||what==='top'?tu:tu+td;
+      q.diag=solDiag([['1 · <i>v–t</i> graph',lineVtSVG(u,-10,tEnd,{top:tEnd>tu,area:what==='tup'?null:'up',areaLab:'area = rise',tfLab:tEnd>tu?mid(pv(mid(tu))+pv(mid(td))):mid(tu)})]])+'<div class="label">2 · Solve</div>';
       var tx=['At the top '+Mt('v=0')+'. The slope of the '+Mt('v')+'–'+Mt('t')+' graph is '+Mt('a')+', so the time to the top is'+AL(['\\Delta t&=\\frac{\\Delta v}{a}=\\frac{0-'+Qt(u,'m/s')+'}{'+Qt(-10,'\\mpss')+'}','&='+(what==='tup'?BX(ans(tu),'s'):Qt(mid(tu),'s'))])];
       if(what!=='tup'){
         tx.push('The rise is the area under the '+Mt('v')+'–'+Mt('t')+' graph up to the top:'+AL(['\\Delta y_{\\text{rise}}&=\\tfrac12('+Qt(mid(tu),'s')+')('+Qt(u,'m/s')+')='+Qt(mid(0.5*pv(mid(tu))*u),'m'),
           'y_{\\text{top}}&='+Qt(num(h),'m')+'+'+Qt(ans(rise),'m')+'='+(what==='top'?BX(ans(H),'m'):Qt(ans(H),'m'))]));
         if(what!=='top'){
-          tx.push('From the top it falls '+Mt(Qt(mid(H),'m'))+' from rest:'+AL(['\\Delta y&=\\tfrac12 a t^2','-'+Qt(mid(H),'m')+'&=\\tfrac12('+Qt(-10,'\\mpss')+')\\,t^2','t&=\\sqrt{\\frac{2('+Qt(mid(H),'m')+')}{'+Qt(10,'\\mpss')+'}}='+Qt(mid(td),'s')]));
+          tx.push('From the top it falls '+Mt(Qt(mid(H),'m'))+' from rest. On the '+Mt('v')+'–'+Mt('t')+' graph the fall is the triangle below the '+Mt('t')+' axis (base '+Mt('t')+', height '+Mt('(\\qty{10}{\\mpss})t')+'):'+AL(['\\Delta y&=\\tfrac12\\,t\\,(a\\,t)','-'+Qt(mid(H),'m')+'&=\\tfrac12('+Qt(-10,'\\mpss')+')\\,t^2','t&=\\sqrt{\\frac{2('+Qt(mid(H),'m')+')}{'+Qt(10,'\\mpss')+'}}='+Qt(mid(td),'s')]));
           if(what==='land') tx.push('Total:'+AL(['t_{\\text{land}}&='+Qt(mid(tu),'s')+'+'+Qt(mid(td),'s')+'='+BX(ans(pv(mid(tu))+pv(mid(td))),'s')]));
           else tx.push(AL(['v&=a\\,t=('+Qt(-10,'\\mpss')+')('+Qt(mid(td),'s')+')='+Qt('-'+ans(10*pv(mid(td))),'m/s')])+'so the speed is '+Mt(BX(ans(10*pv(mid(td))),'m/s'))+'.');
         }
@@ -1770,9 +1882,12 @@ body:not(.mode-board) .board{display:none}
       left:'<p>'+launchText(L)+'</p>'+launchSk(L),
       prompt:'Which motion map shows the ball’s <b>'+(c==='x'?'horizontal':'vertical')+'</b> motion from launch until it lands? (A dot every '+num(L.dt)+' s; '+(c==='x'?'forward':'up')+' is positive.)',
       choices:shuffle([ok].concat(bad)).map(function(k){return {html:mapSVG(k.p,k.v,o),ok:!!k.ok,tag:k.tag,why:k.why};}),
-      explain:c==='x'?'Horizontally nothing pushes or pulls the ball, so its horizontal velocity stays the same: equal spacing and equal arrows.'
+      explain:(c==='x'?'Horizontally nothing pushes or pulls the ball, so its horizontal velocity stays the same: equal spacing and equal arrows.'
         :L.kind==='a'?'Vertically gravity slows the ball on the way up and speeds it up on the way down. At the top the vertical velocity is zero for an instant (no arrow).'
-        :'It starts with zero vertical velocity (no arrow), and gravity speeds it up downward: the dots get farther apart and the arrows longer.'};
+        :'It starts with zero vertical velocity (no arrow), and gravity speeds it up downward: the dots get farther apart and the arrows longer.')+
+        // tie the arrows to the slope (instructor review 12/7)
+        (c==='x'?' <span class="cx">'+vec('a','x')+' = 0</span>: the '+vec('v','x')+'–<i>t</i> graph is flat.'
+          :' Each arrow is '+num(10*L.dt)+' m/s more downward than the one before it ('+num(L.dt)+' s later): <span class="cy">'+vec('a','y')+' = −10 '+MPSS+'</span> the whole flight, the top included, which is the slope of the '+vec('v','y')+'–<i>t</i> graph.')};
   }
   function pgrQ(){
     var L=launch(pick(['h','a'])),c=pick(['x','y']),cand=[];
@@ -1815,6 +1930,20 @@ body:not(.mode-board) .board{display:none}
   // class names: v_x0, v_y0, a_y (Richard); vertical red, horizontal blue
   var CY=function(h){return '<span class="cy">'+h+'</span>';},CX=function(h){return '<span class="cx">'+h+'</span>';};
   var VXI=CX(vec('v','x0')),VYI=CY(vec('v','y0')),VYc=CY(vec('v','y')),VXc=CX(vec('v','x')),AY=CY(vec('a','y')),DY=CY('Δ'+vec('y')),DX=CX('Δ'+vec('x'));
+  /* hints that start from a graph (instructor review 12/7), and the usual number slips for an angled launch, each with
+     its own message on the first wrong try: the time to the top only, or the launch speed where a component belongs */
+  function angledHint(what){
+    return what==='height'?'Sketch the '+VYc+'–<i>t</i> graph: '+VYI+' down to 0 at the top, slope '+AY+' = −10 '+MPSS+'. The height is the area of that triangle.'
+      :what==='time'?'Sketch the '+VYc+'–<i>t</i> graph: a straight line from '+VYI+' down through 0 (the top) to −'+VYI+'. The time in the air is where it ends: twice the time to the top.'
+      :'Sketch both graphs: the '+VYc+'–<i>t</i> graph gives the whole time in the air (up and back down), and the range is the area under the flat '+VXc+'–<i>t</i> graph.';
+  }
+  function angledSlips(v,th,what,val){
+    var vx=v*Math.cos(th*D2),vy=v*Math.sin(th*D2),tu=vy/g,L=[];
+    if(what==='time') L.push([tu,'That is only the time to the top. It takes as long again to come back down.'],[2*v/g,'That uses the whole launch speed. Only the vertical part, '+VYI+' = '+mid(vy)+' m/s, decides the time.']);
+    if(what==='height') L.push([v*v/(2*g),'That uses the whole launch speed. Only the vertical part, '+VYI+' = '+mid(vy)+' m/s, decides the height.'],[vy*tu,'That is the area of a rectangle. The '+VYc+'–<i>t</i> graph is a triangle: ½ × base × height.']);
+    if(what==='range') L.push([vx*tu,'That is only the time to the top. The ball is in the air twice as long.'],[v*2*tu,'Use the horizontal part, '+VXI+' = '+mid(vx)+' m/s, for the range, not the launch speed.']);
+    return L.filter(function(x){return Math.abs(x[0]-val)>0.04*Math.abs(val);}).map(function(x){return {v:x[0],msg:x[1]};});
+  }
   function tlh(c){return (c==='y'?CY:CX)(vec('v',c));}
   function angledSteps(v,th,what,lab){
     var vx=v*Math.cos(th*D2),vy=v*Math.sin(th*D2),tu=vy/g,tf=2*tu,R=vx*tf,H=vy*vy/(2*g);
@@ -1853,11 +1982,11 @@ body:not(.mode-board) .board{display:none}
       q.tex=['Vertical (UAPM): it rolls off horizontally, so \\(\\vyz=0\\), and \\(\\ay=\\qty{-10}{\\mpss}\\). \\(\\dy\\) is the area under the \\(\\vy\\)–\\(t\\) graph:\\[\\begin{aligned}\\dy&=\\vyz\\,t+\\tfrac12\\ay t^2\\\\ \\qty{-'+num(L.h)+'}{m}&=\\tfrac12(\\qty{-10}{\\mpss})\\,t^2\\\\ t&=\\sqrt{\\frac{2(\\qty{'+num(L.h)+'}{m})}{\\qty{10}{\\mpss}}}='+(dist?'\\qty{'+tfS+'}{s}':'\\answer{\\qty{'+tn(ans(L.tf))+'}{s}}')+'\\end{aligned}\\]'];
       if(dist) q.tex.push('Horizontal (CVPM): \\(\\dx\\) = area under the \\(\\vx\\)–\\(t\\) graph:\\[\\dx=\\vxz\\,t=(\\qty{'+num(L.vx)+'}{m/s})(\\qty{'+tfS+'}{s})=\\answer{\\qty{'+tn(ans(L.vx*pv(mid(L.tf))))+'}{m}}\\]');
       if(dist) q.steps.push('Horizontal (CVPM): '+DX+' = area under the '+VXc+'–<i>t</i> graph = '+VXI+'<i>t</i> = ('+num(L.vx)+' m/s)('+mid(L.tf)+' s) = <b>'+ans(L.vx*pv(mid(L.tf)))+' m</b>');
-      q.hint='Do the vertical motion first: it falls '+num(L.h)+' m starting with zero vertical velocity. That gives the time.';
+      q.hint='Sketch the '+VYc+'–<i>t</i> graph: it starts at 0 (it rolls off horizontally) and slopes down at '+AY+' = −10 '+MPSS+'. The '+num(L.h)+' m fall is the area of that triangle, which gives the time.';
     } else {
       var what=pick(['time','range','height']),r=angledSteps(L.v,L.th,what,'('+num(L.v)+' m/s)');
       q.prompt=ASK[what];q.val=r.val;q.unit=r.unit;q.steps=r.steps;q.diag=r.diag;q.tex=r.tex;
-      q.hint='Split the launch velocity into horizontal and vertical parts. The vertical part decides the time; the horizontal part is constant.';
+      q.hint=angledHint(what);q.slips=angledSlips(L.v,L.th,what,r.val);
     }
     return q;
   }
@@ -1868,7 +1997,7 @@ body:not(.mode-board) .board{display:none}
       left:'<p>Your last shot launched between 10° and 80° above the horizontal: the cow left the sling at <b>'+num(v)+' m/s</b>, <b>'+th+'°</b> above the horizontal.</p><p>Pretend the field is flat, so the cow comes back down to the height it was launched from, and ignore air resistance and wind (and the cow’s complaints).</p>'+
         launchSk({kind:'a',v:v,th:th,h:0,vx:v*Math.cos(th*D2),vy:v*Math.sin(th*D2),tf:2*v*Math.sin(th*D2)/g,R:v*v*Math.sin(2*th*D2)/g,H:Math.pow(v*Math.sin(th*D2),2)/(2*g)}),
       prompt:{time:'How long is your cow in the air?',range:'How far (horizontally) does your cow travel?',height:'How high above the launch point does your cow go?'}[what],
-      val:r.val,unit:r.unit,steps:r.steps,diag:r.diag,tex:r.tex,hint:'Split the launch velocity into horizontal and vertical parts. The vertical part decides the time; the horizontal part is constant.'};
+      val:r.val,unit:r.unit,steps:r.steps,diag:r.diag,tex:r.tex,hint:angledHint(what),slips:angledSlips(v,th,what,r.val)};
   }
 
   /* ---------- types, models, skills ---------- */
@@ -2009,6 +2138,7 @@ body:not(.mode-board) .board{display:none}
   }
   function finish(ok,first){
     res.tries=ok?(first?1:2):0;
+    if(q.after) $('qSol').innerHTML='<div class="sol">'+(ok?'<details><summary>Show the diagrams</summary>'+q.after+'</details>':q.after)+'</div>';
     $('qIdTag').hidden=false;   // shown only once it's answered, so it can't be looked up first
     // multiplayer (onAnswer is set only there): say where the button goes, so nobody waits out the clock on the solution
     $('qDone').textContent=window.SSQ.onAnswer?'Continue to your shot →':'Continue';
@@ -2046,10 +2176,12 @@ body:not(.mode-board) .board{display:none}
     } else if(tries===1){
       res.tag=dialTag(deg);
       b.classList.add('wrong');b.setAttribute('aria-disabled','true');
-      $('qFb').innerHTML='<b class="no">✗ Not that way.</b> '+(deg==='zero'?(q.vec==='v'?'It is moving, so its velocity isn’t zero. ':'Its velocity is changing, so this isn’t zero. '):'')+q.why+' Try again.';
+      var m1=dialMsg(q,res.tag);
+      $('qFb').innerHTML='<b class="no">✗ Not that way.</b> '+(m1?m1+' ':'')+q.why+' Try again.';
     } else {
       b.classList.add('wrong');lockDial(true);
-      $('qFb').innerHTML='<b class="no">✗ Not that way either.</b> '+q.why+' The correct answer is highlighted.';
+      var m2=dialMsg(q,dialTag(deg));   // this pick's own mistake, not the same text again
+      $('qFb').innerHTML='<b class="no">✗ Not that way either.</b> '+(m2?m2+' ':'')+'The correct answer is highlighted. '+q.explain;
       finish(false);
     }
   }
@@ -2073,13 +2205,15 @@ body:not(.mode-board) .board{display:none}
     var s=$('qIn').value.replace(/[−–]/g,'-').replace(',','.').trim(),x=parseFloat(s);
     if(!isFinite(x)){$('qFb').innerHTML='Type a number.';return;}
     tries++;
-    var target=q.val,got=q.abs?Math.abs(x):x,ok=Math.abs(got-target)<=Math.max(0.02*Math.abs(target),0.011);
+    var target=q.val,got=q.abs?Math.abs(x):x,ok=Math.abs(got-target)<=Math.max(0.02*Math.abs(target),0.011)||Math.abs(got-pv(ans(target)))<1e-9;   // the answer as the solution shows it counts too (1.6 for 1.556 is 2.8% off)
     if(ok){
       $('qFb').innerHTML='<b class="ok">✓ Correct'+(tries===1?'!':' on the second try.')+'</b>';
       showSteps(false);lockNum();finish(true,tries===1);
     } else if(tries===1){
       res.tag='num';
-      $('qFb').innerHTML='<b class="no">✗ Not quite.</b> Hint: '+q.hint+' Try again.';
+      var slip=(q.slips||[]).filter(function(sl){return Math.abs(got-sl.v)<=Math.max(0.02*Math.abs(sl.v),0.011);})[0];   // a known slip gets its own message
+      if(slip) res.tag='slip';
+      $('qFb').innerHTML='<b class="no">✗ Not quite.</b> '+(slip?slip.msg:'Hint: '+q.hint)+' Try again.';
       $('qIn').select();
     } else {
       $('qFb').innerHTML='<b class="no">✗ Not quite.</b> Here is the worked solution:';
@@ -2089,11 +2223,16 @@ body:not(.mode-board) .board{display:none}
   function lockNum(){$('qIn').disabled=true;$('qCheck').disabled=true;}
   // every ΣF = ma solution starts from the diagrams (Richard's rule): the correct FBD and VAD come first, then the math
   function showSteps(open){
+    // FBD, VAD and (for an unbalanced one) ΣF with a red a⃗ beside it, then the solve, opening with what the VAD says
+    var ub=q.sc&&!zeroSum(q.sc.forces),vl=ub?vadLine(q.sc):null;
     var diag=q.sc&&!q.sc.noFBD&&!q.sc.noVAD?'<div class="sol-diag"><div><span class="label">1 · FBD</span>'+fbdSVG(q.sc.forces,{w:200,h:170,surface:q.sc.surface})+'</div>'+
-      '<div><span class="label">2 · VAD</span>'+vadSVG(q.sc.forces,{w:200,h:170})+'</div></div><div class="label">3 · Solve</div>':'';
+      '<div><span class="label">2 · VAD</span>'+vadSVG(q.sc.forces,{w:200,h:170})+'</div>'+
+      (ub?'<div><span class="label" style="text-transform:none">3 · Σ<i>F</i> and '+vec('a')+' point the same way</span>'+sfaSVG(q.sc)+'</div>':'')+
+      '</div><div class="label">'+(ub?4:3)+' · Solve</div>':'';
     if(q.diag) diag=q.diag;
-    var st=TEX&&q.tex&&window.katex?q.tex.map(texRender):q.steps;
-    var html='<div class="sol'+(st!==q.steps?' sol-tex':'')+'">'+diag+st.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div>';
+    var useTex=TEX&&q.tex&&window.katex,st=useTex?q.tex.map(texRender):q.steps;
+    if(vl&&!q.diag) st=[useTex?texRender(vl[1]):vl[0]].concat(st);
+    var html='<div class="sol'+(useTex?' sol-tex':'')+'">'+diag+st.map(function(s){return '<div>'+s+'</div>';}).join('')+'</div>';
     $('qSol').innerHTML=open?html:'<details><summary>Show the worked solution</summary>'+html+'</details>';
   }
   function openId(id,onDone){var p=parseId(id);if(!p) return false;open(p.skill,onDone,p.seed,p.code);return true;}
