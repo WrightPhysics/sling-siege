@@ -2782,7 +2782,7 @@ body:not(.mode-board) .board{display:none}
     }
     over=null;proj=null;boom=null;last='–';lastUsed='';lastMM=null;turnNo=0;wind=0;
     stats=mp?tanks[0].stats:newStats();stats.level=matchLevel;bag=[];matchId++;preview=false;pops=[];$('endwrap').hidden=true;doll=null;dollsShown=0;
-    $('flip').hidden=!mp;$('lvlWrap').hidden=!!mp;
+    $('flip').hidden=!mp;$('lvlWrap').hidden=!!mp;$('newMatch').hidden=!!mp;   // multiplayer ends with Rematch / Main menu; New match here restarted only this device
     // who goes first comes from the seed (the same on every device in a room), not always Blue
     if(mp){mp.first=Math.floor(mulberry(mp.seed+7)()*mp.n);shooter=mp.first;turnNo=1;mpTurn();} else startPlayer();
   }
@@ -3325,7 +3325,7 @@ body:not(.mode-board) .board{display:none}
   }
   // the turn's clock, above the question card too (the canvas HUD is hidden under it)
   function mpClock(){
-    var c=$('mpClock'),show=mp&&!over&&human(shooter)&&(phase==='question'||phase==='aim'||phase==='armed');
+    var c=$('mpClock'),show=mp&&!over&&human(shooter)&&phase==='question'&&!$('qwrap').hidden;   // above the question card only: while aiming it covered the header, and the scoreboard shows the time
     if(!show){if(!c.hidden) c.hidden=true;return;}
     var left=Math.max(0,Math.ceil(mpLeft()/1000)),txt=(mp.room?'Your turn':tanks[shooter].name+'’s turn')+' · '+(mp.pauseAt&&phase==='question'?'clock paused while you read':Math.floor(left/60)+':'+('0'+left%60).slice(-2)+' left');
     if(c.textContent!==txt) c.textContent=txt;c.classList.toggle('low',left<=30&&!mp.pauseAt);c.hidden=false;
@@ -3790,8 +3790,9 @@ body:not(.mode-board) .board{display:none}
     $('lastOut').textContent=last;$('lastUsed').textContent=lastUsed;$('lastOut').parentNode.title=lastUsed?last+' '+lastUsed:last;
     $('fire').textContent=over?'Play again':shotMode==='aim'?'Fire':'Release!';
     $('fire').disabled=!over&&!mine;
-    $('scoreOut').textContent=stats?stats.score:0;
-    $('scoreSub').textContent=stats&&stats.n?'score · '+stats.first+' of '+stats.n+' right first try':'score';
+    var sst=mp&&mp.room&&tanks&&tanks[mp.me]?tanks[mp.me].stats:stats,who=mp?(mp.room?'your score':tanks[shooter].name+'’s score'):'score';   // in a room it showed the shooter's score
+    $('scoreOut').textContent=sst?sst.score:0;
+    $('scoreSub').textContent=sst&&sst.n?who+' · '+sst.first+' of '+sst.n+' right first try':who;
     $('hint').textContent=over?'':human(shooter)&&phase==='question'?(mp?tanks[shooter].name+': answer the question to earn your shot.':'Answer the question to earn your shot.'):!mine?'Wait for your turn.'
       :shotMode==='aim'?'Drag the red R on the sling cam to where the cow should be let go.'
       :shotMode==='time'?'Press Release (or Space) at the moment you want to let go.'
