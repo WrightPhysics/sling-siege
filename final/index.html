@@ -137,6 +137,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .rp-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rp-head b{font-size:1.1rem;margin-right:auto}
 .rp-head select{font:inherit;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
 .rp-score{font-weight:700;color:var(--muted)}
+.rp-pts{font-size:.85rem;margin:.1rem 0 .3rem}.rp-set{margin-top:.4rem;padding:.3rem .5rem;border-radius:6px;background:var(--panel2,rgba(0,0,0,.05))}
 .rp-tag{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .rp-prompt{margin:0;font-size:1.05rem;font-weight:700}.rp-prompt.big{font-size:1.35rem}
 .rp-card>svg{display:block;margin:0 auto;max-width:100%;height:auto;background:var(--floor);border-radius:8px}
@@ -2873,7 +2874,7 @@ body:not(.mode-board) .board{display:none}
     ramp=null;t.shots++;phase='flight';
     // in a room, my shot goes to everyone: where my tank is, which way it faces, the release angle and the speed
     if(mp&&mp.room&&owner===mp.me&&!mpApplying&&mp.myQ){record(t.stats,mp.myQ);t.stats.score=r1p(t.stats.score);}
-    if(mp&&mp.room&&owner===mp.me&&!mpApplying) MPNET.post(mp.room,{i:mp.ti,k:'shot',slot:owner,x:t.x,dir:t.dir,phi:t.phi,v:v,q:mp.myQ},function(r){if(!r.ok) say('This shot did not reach the room (the turn had already been skipped).');});
+    if(mp&&mp.room&&owner===mp.me&&!mpApplying) MPNET.post(mp.room,rdEv({i:mp.ti,k:'shot',slot:owner,x:t.x,dir:t.dir,phi:t.phi,v:v,q:mp.myQ}),function(r){if(!r.ok) say('This shot did not reach the room (the turn had already been skipped).');});
     say(mp?t.name+' let go! Now it is a projectile.':owner===0?'Released! Now it is a projectile.':'The computer let its cow fly!');
     sync();
   }
@@ -3120,7 +3121,7 @@ body:not(.mode-board) .board{display:none}
   }
   function mpTimeUp(remote){
     var t=tanks[shooter];turnId++;window.SSQ.onAnswer=null;if(!mp.pauseAt) $('qwrap').hidden=true;mp.pauseAt=null;driveDir=0;
-    if(mp.room&&!remote){MPNET.post(mp.room,{i:mp.ti,k:'skip',slot:shooter,q:mp.myQ});if(mp.myQ){record(t.stats,mp.myQ);t.stats.score=r1p(t.stats.score);}}
+    if(mp.room&&!remote){MPNET.post(mp.room,rdEv({i:mp.ti,k:'skip',slot:shooter,q:mp.myQ}));if(mp.myQ){record(t.stats,mp.myQ);t.stats.score=r1p(t.stats.score);}}
     t.stats.shots.push({v:0,ang:0,res:'Time ran out'});
     last='Time ran out for '+t.name+'.';lastUsed='';
     say('Time is up for '+t.name+': that shot is lost.');boom={x:0,y:-99,t:-0.5};phase='boom';sync();   // an unseen boom: the turn passes in 1.5 s
@@ -3141,38 +3142,73 @@ body:not(.mode-board) .board{display:none}
   }
   function mpRoomChanged(r){
     if(!r) return;
-    if(mp&&mp.room===r.code){mp.events=r.events;mpPump();return;}
+    if(mp&&mp.room===r.code){mp.events=r.events;if(mpRpSync(r.events)) sync();mpPump();return;}
     mpLobbyShow(r);
   }
   /* ---------- quick review while you wait (Richard, 12/4) ----------
      In a room, while another player answers and shoots, you get retrieval questions (window.SSR: vocabulary, units
      and symbols, mental math, One Step Algebra, connections between representations) at your own pace. One try each,
-     the reason after every answer, and a tally. Nothing here rewards speed or being first, and it doesn't touch the
-     score: it is practice, and the bank/shop ideas in multiplayer-plan.md are for later. Not saved anywhere. */
-  var rd={q:null,done:false,n:0,right:0,min:false,watch:false};
+     the reason after every answer, and a tally. Nothing here rewards speed or being first.
+     Points (Richard 12/7): every 10 answered is a set, worth +1 for 5–7 right, +2 for 8–9, +3 for all 10. Sets add up to
+     at most +9 a match, and 30 of 30 right (every answer right, at least 30 of them) earns one more: +10, kept once
+     earned. The running total (rp) rides on my next shot or skip, and on the bonus event at the end ({k:'bonus', q:null,
+     rp} when I have no bonus shot), so every device adds the same points (mpRpSync, from the room log). Answers aren't
+     logged to My progress; the tally is kept per room and player in localStorage (ssf.rd) so a reload doesn't lose a set. */
+  var RD_SET=10,RD_CAP=9,RD_PERFECT=30;
+  function rdNew(){return {q:null,done:false,n:0,right:0,min:false,watch:false,setN:0,setR:0,pts:0,perfect:false,room:null};}
+  var rd=rdNew();
+  function rdSetPts(k){return k>=10?3:k>=8?2:k>=5?1:0;}
+  function rdPts(){return Math.min(RD_CAP,rd.pts)+(rd.perfect?1:0);}
+  function rdEv(e){if(mp&&mp.room&&rd.room!==mp.room) rdLoad();var p=rdPts();if(p>0) e.rp=p;return e;}
+  function rdSave(){try{localStorage.setItem('ssf.rd',JSON.stringify({room:rd.room,seed:mp&&mp.seed,pid:mpPid(),n:rd.n,right:rd.right,setN:rd.setN,setR:rd.setR,pts:rd.pts,perfect:rd.perfect}));}catch(e){}}
+  function rdLoad(){   // back in the same room's match after a reload: keep the sets done so far
+    rd.room=mp.room;
+    try{var o=JSON.parse(localStorage.getItem('ssf.rd')||'null');
+      if(o&&o.room===mp.room&&o.seed===mp.seed&&o.pid===mpPid()){rd.n=o.n|0;rd.right=o.right|0;rd.setN=o.setN|0;rd.setR=o.setR|0;rd.pts=o.pts|0;rd.perfect=!!o.perfect;}}catch(e){}
+  }
+  // every device: each tank's quick-review points are the highest rp in the room log, added to its score once
+  function mpRpSync(evs){
+    if(!mp||!mp.room||!tanks||!evs) return false;var best={},ch=false;
+    evs.forEach(function(e){if(e&&typeof e.rp==='number') best[e.slot]=Math.max(best[e.slot]||0,e.rp);});
+    Object.keys(best).forEach(function(k){var t=tanks[k];if(!t||!t.stats) return;var d=best[k]-(t.stats.ret||0);
+      if(d>0){t.stats.ret=best[k];t.stats.score=r1p(t.stats.score+d);ch=true;}});
+    return ch;
+  }
+  function rdLine(){
+    var p=rdPts();
+    return 'Points: <b>+'+p+'</b>'+(p?' (added with your next shot, or at the end)':'')+' · this set: '+rd.setN+' of '+RD_SET+' answered, '+rd.setR+' right';
+  }
   // show: true (someone else's turn), false (gone), or 'watch' (a shot is flying: shrink so everyone sees it land)
   function rdDock(show){
     var d=$('rdDock');
     if(!show||!window.SSR||!mp||!mp.room){d.hidden=true;return;}
+    if(rd.room!==mp.room) rdLoad();
     if(!rd.q) rd.q=window.SSR.make();
     rd.watch=show==='watch';
     d.hidden=false;rdRender();
   }
   function rdRender(){
     var d=$('rdDock'),q=rd.q,small=rd.min||rd.watch;d.classList.toggle('min',small);
-    if(small){d.innerHTML='<button class="btn ghost" id="rdOpen">Quick review ▸ '+rd.right+' / '+rd.n+'</button>';$('rdOpen').onclick=function(){rd.min=false;rd.watch=false;rdRender();};return;}
-    d.innerHTML='<div class="rp-head"><b>Quick review</b><span class="rp-score">'+rd.right+' / '+rd.n+'</span><button class="btn ghost" id="rdHide" aria-label="Hide the quick review">Hide</button></div>'+
-      '<div class="rp-tag">'+q.catName+'</div><p class="rp-prompt'+(q.big?' big':'')+'">'+q.prompt+'</p>'+(q.pic||'')+
+    if(small){d.innerHTML='<button class="btn ghost" id="rdOpen">Quick retrieval ▸ '+rd.right+' / '+rd.n+'</button>';$('rdOpen').onclick=function(){rd.min=false;rd.watch=false;rdRender();};return;}
+    d.innerHTML='<div class="rp-head"><b>Quick retrieval</b><span class="rp-score">'+rd.right+' / '+rd.n+'</span><button class="btn ghost" id="rdHide" aria-label="Hide the quick retrieval">Hide</button></div>'+
+      '<div class="rp-pts" id="rdPts">'+rdLine()+'</div><div class="rp-tag">'+q.catName+'</div><p class="rp-prompt'+(q.big?' big':'')+'">'+q.prompt+'</p>'+(q.pic||'')+
       '<div class="'+(q.pics==='two'?'q-choices':'q-choices one')+'">'+q.choices.map(function(c,i){return '<button class="q-choice rp-c" data-i="'+i+'"><span>'+'ABCD'[i]+'</span><div>'+c.html+'</div></button>';}).join('')+'</div>'+
       '<div class="q-fb" id="rdFb"></div><div class="rp-foot"><span class="q-id" id="rdId" hidden>ID '+q.id+'</span><button class="btn" id="rdNext" hidden>Next</button></div>';
     $('rdHide').onclick=function(){rd.min=true;rdRender();};
     $('rdNext').onclick=function(){rd.q=window.SSR.make();rd.done=false;rdRender();var b=d.querySelector('.rp-c');if(b) b.focus();};
     d.querySelectorAll('.rp-c').forEach(function(b){b.onclick=function(){
       if(rd.done) return;rd.done=true;var c=q.choices[+b.dataset.i];rd.n++;if(c.ok) rd.right++;
+      rd.setN++;if(c.ok) rd.setR++;var setMsg='';
+      if(rd.setN>=RD_SET){var before=rdPts(),got=rdSetPts(rd.setR);rd.pts+=got;
+        if(rd.n>=RD_PERFECT&&rd.right===rd.n) rd.perfect=true;
+        var add=rdPts()-before;
+        setMsg='<div class="rp-set">Set done: '+rd.setR+' of '+RD_SET+' right'+(add>0?', <b>+'+add+'</b>'+(got<add?' (+'+got+', and +1 for 30 of 30 right)':'')+'. It goes on your score with your next shot, or at the end.':got>0?'. You already have the most points'+(rd.perfect?' (+10).':' from sets (+'+RD_CAP+').'):'. 5 right in a set earns +1.')+'</div>';
+        rd.setN=0;rd.setR=0;}
+      rdSave();
       d.querySelectorAll('.rp-c').forEach(function(x,i){x.disabled=true;if(q.choices[i].ok) x.classList.add('right');});
       if(!c.ok) b.classList.add('wrong');
-      $('rdFb').innerHTML=(c.ok?'<b class="ok">✓ Right.</b> ':'<b class="no">✗ Not quite.</b> ')+q.why;
-      d.querySelector('.rp-score').textContent=rd.right+' / '+rd.n;$('rdId').hidden=false;$('rdNext').hidden=false;$('rdNext').focus();
+      $('rdFb').innerHTML=(c.ok?'<b class="ok">✓ Right.</b> ':'<b class="no">✗ Not quite.</b> ')+q.why+setMsg;
+      d.querySelector('.rp-score').textContent=rd.right+' / '+rd.n;$('rdPts').innerHTML=rdLine();$('rdId').hidden=false;$('rdNext').hidden=false;$('rdNext').focus();
     };});
     if(rd.done){   // came back to an answered question (it stays until Next)
       d.querySelectorAll('.rp-c').forEach(function(x,i){x.disabled=true;if(q.choices[i].ok) x.classList.add('right');});
@@ -3185,7 +3221,7 @@ body:not(.mode-board) .board{display:none}
     mode=null;MPQ=null;$('menu').hidden=true;$('qwrap').hidden=true;setUrl('?mode=mp');
     var n=MP_N,r=MP_R,picked=false;
     $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">2 to 4 tanks. Each turn, answer a physics question to earn your shot, the same way as in Play. Hits, high arcs, knockouts and answers all score; most points after the last round wins.</div>'+
-      '<div class="mpopt"><h3>Each on your own device</h3><div class="hint">One player makes a room and reads out its 4-letter code; the others join with it. Everyone else gets quick review questions while they wait. Your answers count toward My progress'+(SSLB.on()&&!SSLB.player()?' on this device (sign in from Play first so they’re saved for your teacher too)':'')+'.</div>'+
+      '<div class="mpopt"><h3>Each on your own device</h3><div class="hint">One player makes a room and reads out its 4-letter code; the others join with it. Everyone else gets quick retrieval questions while they wait, and earns points for them. Your answers count toward My progress'+(SSLB.on()&&!SSLB.player()?' on this device (sign in from Play first so they’re saved for your teacher too)':'')+'.</div>'+
       '<div class="row"><button class="btn" id="mpRoom">Make or join a room</button></div></div>'+
       '<div class="mpopt"><h3>Take turns on one device</h3><div class="hint">Pass the laptop: each tank answers its own question. These answers aren’t saved to anyone’s progress.</div>'+
       '<div class="row"><label class="label" for="mpN">Tanks</label><select id="mpN">'+[2,3,4].map(function(k){return '<option'+(k===n?' selected':'')+'>'+k+'</option>';}).join('')+'</select>'+
@@ -3380,7 +3416,7 @@ body:not(.mode-board) .board{display:none}
     // a room: watch it for everyone's bonuses (and a rematch), answer my own, then the end card
     var room=mp.room,me=mp.me,s=bonusShot(tanks[me]);
     mp.endStop=MPNET.watch(room,mpEndRoom);mpEndRoom(MPNET.get(room));
-    if(!s){mpShowEnd();return;}
+    if(!s){if(rdPts()>0) mpPostBonus(room,me,null,0);mpShowEnd();return;}
     say('Your bonus question, about your last shot: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
     window.SSQ.open('shot.P',function(r){
       if(!mp||id!==matchId) return;
@@ -3390,26 +3426,26 @@ body:not(.mode-board) .board{display:none}
   function mpPostBonus(room,me,q,k){
     var r=MPNET.get(room),nt=mp?mp.n*TURNS:0;if(!r||!mp||mp.room!==room) return;
     if(r.events.slice(nt).some(function(e){return e.slot===me;})) return;
-    MPNET.post(room,{i:Math.max(r.events.length,nt),k:'bonus',slot:me,q:q},function(res){
+    MPNET.post(room,rdEv({i:Math.max(r.events.length,nt),k:'bonus',slot:me,q:q}),function(res){
       if(res&&res.ok) return;
       if(k<6) setTimeout(function(){mpPostBonus(room,me,q,k+1);},500+Math.random()*700);   // someone else's bonus took that place: try the next
-      else if($('endBonusMsg')) $('endBonusMsg').textContent='Your bonus didn’t reach the room'+(/switched on|Unknown|not open/.test(res&&res.msg||'')?' (the game server needs its update).':'.');
+      else if($('endBonusMsg')) $('endBonusMsg').textContent=(q?'Your bonus':'Your quick retrieval points')+' didn’t reach the room'+(/switched on|Unknown|not open/.test(res&&res.msg||'')?' (the game server needs its update).':'.');
     });
   }
   // the room changed after the match: count the bonuses that are in, and show a rematch if one is open
   function mpEndRoom(r){
     if(!r||!mp||mp.room!==r.code) return;
-    var nt=mp.n*TURNS;r.events.slice(nt).forEach(function(e){if(e.k==='bonus'&&e.q) mpBonusApply(e.slot,e.q);});
+    var nt=mp.n*TURNS;r.events.slice(nt).forEach(function(e){if(e.k==='bonus'&&e.q) mpBonusApply(e.slot,e.q);});mpRpSync(r.events);
     mpStandings();
     if($('mpEndTbl')){$('mpEndH').textContent=mpBonusPending().length?'Waiting for bonus questions…':over;$('mpEndTbl').innerHTML=mpEndTable();}
     if(r.next&&$('endRe')){$('endRe').textContent='Join the rematch';$('endReMsg').textContent='A rematch room is open ('+r.next+'). Join it to play again.';}
   }
   function mpEndTable(){
     var rk=mpRank();
-    return '<table class="shots"><tr><th></th><th>Tank</th><th>Points</th><th>Hits</th><th>KOs</th><th>First try</th><th>Knocked out</th><th>Bonus</th></tr>'+
+    return '<table class="shots"><tr><th></th><th>Tank</th><th>Points</th><th>Hits</th><th>KOs</th><th>First try</th><th>Knocked out</th>'+(mp.room?'<th>Retrieval</th>':'')+'<th>Bonus</th></tr>'+
       rk.map(function(x){var st=x.t.stats,place=1+rk.filter(function(y){return y.t.stats.score>st.score;}).length,b=st.bonus;
         var bt=b?(b.tries===1?'+'+b.pts+' (first try)':b.tries===2?'+'+b.pts+' (second try)':'0 (missed)'):bonusShot(x.t)?(mp.room&&x.i===mp.me&&mp.myBonus?'sending…':'answering…'):'– (no shot 10°–80°)';
-        return '<tr><td>'+place+'</td><td><b style="color:'+x.t.color+'">■ '+esc(x.t.name)+(mp.room&&x.i===mp.me?' (you)':'')+'</b></td><td><b>'+st.score+'</b></td><td>'+st.hits+'</td><td>'+st.kos+'</td><td>'+st.first+' of '+st.n+'</td><td>'+st.kod+'</td><td>'+bt+'</td></tr>';}).join('')+'</table>';
+        return '<tr><td>'+place+'</td><td><b style="color:'+x.t.color+'">■ '+esc(x.t.name)+(mp.room&&x.i===mp.me?' (you)':'')+'</b></td><td><b>'+st.score+'</b></td><td>'+st.hits+'</td><td>'+st.kos+'</td><td>'+st.first+' of '+st.n+'</td><td>'+st.kod+'</td>'+(mp.room?'<td>'+(st.ret?'+'+st.ret:'–')+'</td>':'')+'<td>'+bt+'</td></tr>';}).join('')+'</table>';
   }
   function mpShowEnd(){
     var rk=mpRank(),wait=mpBonusPending().length;
@@ -3419,8 +3455,8 @@ body:not(.mode-board) .board{display:none}
       (mp.room?'<div class="hint" id="endReMsg" role="status">Rematch makes a new room with the same rounds'+(mp.wind?' and wind':'')+'; the others get a button to join it.</div>':'')+
       '<details><summary>Every shot</summary>'+rk.map(function(x){return '<div class="label">'+esc(x.t.name)+'</div><table class="shots"><tr><th>#</th><th>Speed</th><th>Launch angle</th><th>Result</th></tr>'+
         x.t.stats.shots.map(function(q,i){return '<tr><td>'+(i+1)+'</td><td>'+(q.v?q.v.toFixed(1)+' m/s':'–')+'</td><td>'+(q.v?Math.round(q.ang)+'°':'–')+'</td><td>'+q.res+'</td></tr>';}).join('')+'</table>';}).join('')+
-      (mp.room&&rd.n?'<div class="hint">Your quick review while you waited: '+rd.right+' of '+rd.n+' right.</div>':'')+
-      '<div class="hint">A hit scores accuracy × (1 + H / '+HIGH+' m): accuracy 10 on the middle of the tank down to 3 at 2.25 m away; H = the arc’s height above the release point (the highest possible, straight up at 40 m/s, is 80 m, which doubles a hit). A hit tank is knocked back '+KNOCK+' m. A knockout: +'+KO.win+'. Questions: '+(MPPTS.model+MPPTS.first)+' for right on the first try, '+(MPPTS.model+MPPTS.second)+' on the second (with the right model). Bonus question about your own last shot: +'+MP_BONUS[1]+' first try, +'+MP_BONUS[2]+' second.</div>'+
+      (mp.room&&rd.n?'<div class="hint">Your quick retrieval while you waited: '+rd.right+' of '+rd.n+' right, +'+rdPts()+' points.</div>':'')+
+      '<div class="hint">A hit scores accuracy × (1 + H / '+HIGH+' m): accuracy 10 on the middle of the tank down to 3 at 2.25 m away; H = the arc’s height above the release point (the highest possible, straight up at 40 m/s, is 80 m, which doubles a hit). A hit tank is knocked back '+KNOCK+' m. A knockout: +'+KO.win+'. Questions: '+(MPPTS.model+MPPTS.first)+' for right on the first try, '+(MPPTS.model+MPPTS.second)+' on the second (with the right model). Bonus question about your own last shot: +'+MP_BONUS[1]+' first try, +'+MP_BONUS[2]+' second.'+(mp.room?' Quick retrieval (Retrieval): each 10 answered earns +1 for 5 right, +2 for 8, +3 for all 10, at most +'+RD_CAP+', or +10 for 30 of 30 right.':'')+'</div>'+
       '<div class="hint">Field seed '+mp.seed+(mp.room?', room '+mp.room+'.':'. Hot-seat practice: these answers are not saved to anyone’s progress.')+'</div></details>';
     $('endwrap').hidden=false;$('endcard').setAttribute('aria-label','Match over');(mp.room?$('endRe'):$('endAgain')).focus();
     function stopRe(){if(mp&&mp.endStop){mp.endStop();mp.endStop=null;}}
@@ -3436,7 +3472,7 @@ body:not(.mode-board) .board{display:none}
           stopRe();lobby.rounds=TURNS;lobby.wind=!!mp.wind;mpLeaveRoom();mode=null;MPQ='room';setUrl('?mp=room');mpEnter(res.room);});};
     }
   }
-  function mpLeaveRoom(){if(mp&&mp.endStop){mp.endStop();mp.endStop=null;}rdDock(false);rd={q:null,done:false,n:0,right:0,min:false};if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSaved(null);mpSetup=null;mp=null;}
+  function mpLeaveRoom(){if(mp&&mp.endStop){mp.endStop();mp.endStop=null;}rdDock(false);rd=rdNew();try{localStorage.removeItem('ssf.rd');}catch(e){}if(lobby.unwatch) lobby.unwatch();lobby.code=null;lobby.unwatch=null;mpSaved(null);mpSetup=null;mp=null;}
 
   /* ---------- update ---------- */
   function update(dt){
@@ -4056,6 +4092,7 @@ body:not(.mode-board) .board{display:none}
     cpuX:function(){return tanks[1].x;},
     lap:function(){tanks[1].hp=0;proj=null;boom=null;phase='boom';endShot();},   // you win now; the questions left follow
     cpuK:function(){return cpuK;},
+    rd:function(){return rd;},   // the quick-review dock's tally (tests)
     shot:function(v,ang){stats.shots.push({v:v,ang:ang,res:'test'});return stats.score;},   // a pretend shot, for the bonus question
     preview:function(){$('qwrap').hidden=true;shooter=0;shotMode='aim';phase='aim';preview=true;sync();},
     drop:function(x){$('qwrap').hidden=true;proj={x:x,y:th(x)+6,vx:0,vy:0,t:1,owner:0,trail:[[x,th(x)+6]]};shooter=0;phase='flight';}};

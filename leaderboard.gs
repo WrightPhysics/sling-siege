@@ -286,7 +286,8 @@ function event_(r, raw, pid) {
   if (!(e.slot === Math.floor(e.slot) && e.slot >= 0 && e.slot < r.n)) return null;
   // after the last turn: one bonus question result per player (12/7), sent by that player only
   if (e.k === 'bonus') {
-    if (e.i < nt || e.i >= nt + r.n || !r.players[e.slot] || r.players[e.slot].pid !== pid || !e.q) return null;
+    // q is null when the player had no shot to ask about: the event then only carries their quick-review points (rp)
+    if (e.i < nt || e.i >= nt + r.n || !r.players[e.slot] || r.players[e.slot].pid !== pid || (!e.q && e.rp === undefined)) return null;
     if (r.events.slice(nt).some(function (x) { return x.slot === e.slot; })) return null;
   } else if (e.i >= nt || (e.k !== 'shot' && e.k !== 'skip')) return null;
   var out = { i: e.i, k: e.k, slot: e.slot };
@@ -294,6 +295,11 @@ function event_(r, raw, pid) {
     if (!num_(e.x, 0, 100) || (e.dir !== 1 && e.dir !== -1) || !num_(e.phi, -7, 7) || !num_(e.v, 0, 45)) return null;
     out.x = e.x; out.dir = e.dir; out.phi = e.phi; out.v = e.v;
   } else if (e.late === true) out.late = true;
+  // quick-review points (12/7): a whole number 0-10, the player's running total, only on that player's own events
+  if (e.rp !== undefined) {
+    if (!(e.rp === Math.floor(e.rp) && e.rp >= 0 && e.rp <= 10) || !r.players[e.slot] || r.players[e.slot].pid !== pid) return null;
+    out.rp = e.rp;
+  }
   if (e.q) {
     var q = e.q;
     if (typeof q !== 'object' || [0, 1, 2].indexOf(q.tries) < 0) return null;
