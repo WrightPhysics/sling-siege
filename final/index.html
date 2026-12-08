@@ -3101,6 +3101,7 @@ body:not(.mode-board) .board{display:none}
         mp.myQ={model:r.model,tries:r.tries,type:r.type,id:r.id};mp.pauseAt=Date.now();
         // in a room the question's points count when the shot goes to the room, so every device adds them together
         if(!mp.room){record(stats,r);stats.score=r1p(stats.score);}   // tenths from hits: keep the sum clean. Hot-seat: not logged to anyone's progress (several people share this device)
+        else logAtt(r,'room');   // a room device is one student: count it toward My progress, and send it to the Attempts tab when signed in (Richard 12/7)
       };
       window.SSQ.open(nextType(),function(r){
         if(id!==turnId) return;
@@ -3184,7 +3185,7 @@ body:not(.mode-board) .board{display:none}
     mode=null;MPQ=null;$('menu').hidden=true;$('qwrap').hidden=true;setUrl('?mode=mp');
     var n=MP_N,r=MP_R,picked=false;
     $('endcard').innerHTML='<h2>Multiplayer</h2><div class="hint">2 to 4 tanks. Each turn, answer a physics question to earn your shot, the same way as in Play. Hits, high arcs, knockouts and answers all score; most points after the last round wins.</div>'+
-      '<div class="mpopt"><h3>Each on your own device</h3><div class="hint">One player makes a room and reads out its 4-letter code; the others join with it. Everyone else gets quick review questions while they wait.</div>'+
+      '<div class="mpopt"><h3>Each on your own device</h3><div class="hint">One player makes a room and reads out its 4-letter code; the others join with it. Everyone else gets quick review questions while they wait. Your answers count toward My progress'+(SSLB.on()&&!SSLB.player()?' on this device (sign in from Play first so they’re saved for your teacher too)':'')+'.</div>'+
       '<div class="row"><button class="btn" id="mpRoom">Make or join a room</button></div></div>'+
       '<div class="mpopt"><h3>Take turns on one device</h3><div class="hint">Pass the laptop: each tank answers its own question. These answers aren’t saved to anyone’s progress.</div>'+
       '<div class="row"><label class="label" for="mpN">Tanks</label><select id="mpN">'+[2,3,4].map(function(k){return '<option'+(k===n?' selected':'')+'>'+k+'</option>';}).join('')+'</select>'+
@@ -3383,7 +3384,7 @@ body:not(.mode-board) .board{display:none}
     say('Your bonus question, about your last shot: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
     window.SSQ.open('shot.P',function(r){
       if(!mp||id!==matchId) return;
-      mp.myBonus={model:r.model,tries:r.tries,type:r.type,id:r.id};mpPostBonus(room,me,mp.myBonus,0);mpShowEnd();
+      mp.myBonus={model:r.model,tries:r.tries,type:r.type,id:r.id};logAtt(r,'room');mpPostBonus(room,me,mp.myBonus,0);mpShowEnd();
     },bonusSeed(s));
   }
   function mpPostBonus(room,me,q,k){

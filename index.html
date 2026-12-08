@@ -887,7 +887,7 @@ body:not(.mode-board) .board{display:none}
     seed=seed||10000+Math.floor(Math.random()*90000);
     seedState=seed;
     q=TYPES[type]();q.id=TCODE[type]+'-'+(q.sc?q.sc.code:'CART')+'-'+seed;
-    res={type:type,id:q.id,model:null,tries:null};done=onDone;
+    res={type:type,id:q.id,model:null,tries:null,skill:type+'.'+q.model};done=onDone;   // skill as in the final review (dir.U, solve.C, graph.U …)
     var box=$('qcard');
     box.innerHTML=
       '<div class="q-head"><span class="q-tag">'+TNAMES[type]+'</span><b>'+(q.sc?q.sc.title:q.title)+'</b>'+
@@ -1099,7 +1099,19 @@ body:not(.mode-board) .board{display:none}
     return q.reduce(function(pr,params){return pr.then(function(){return call(params).then(function(r){if(r&&r.ok) sent++;}).catch(function(){kept.push(params);});});},Promise.resolve())
       .then(function(){if(kept.length) save(KQ,(load(KQ)||[]).concat(kept));return sent;});
   }
-  window.SSLB={on:on,mock:MOCK,call:call,player:player,setPlayer:setPlayer,submit:submit,flush:flush,
+  /* Progress across versions (Richard 12/7): every answer here also counts toward the final review's My progress.
+     It goes into the same device list (ssf.atts, shared on wrightphysics.org) and, when signed in, to the Attempts
+     tab right away (logf, the final review's action), in the same form: ID~skill~model right~tries~tag. */
+  var KATT='ssf.atts';
+  function logAtt(r){
+    if(!r||!r.id||!/^(dir|fbd|vad|solve)\.[UC]$|^graph\.U$/.test(r.skill||'')||!(r.tries>=0)) return;
+    var a={t:Date.now(),id:r.id,skill:r.skill,model:!!r.model,tries:r.tries,tag:''};
+    var l=load(KATT)||[];l.push(a);save(KATT,l.slice(-3000));
+    var p=player();if(!p||MOCK||!on()) return;
+    var params={action:'logf',cls:p.cls,code:p.code,sid:p.sid,att:a.id+'~'+a.skill+'~'+(a.model?1:0)+'~'+a.tries+'~'};
+    call(params).catch(function(){var q=load(KQ)||[];q.push(params);save(KQ,q.slice(-40));});
+  }
+  window.SSLB={on:on,mock:MOCK,call:call,player:player,setPlayer:setPlayer,submit:submit,flush:flush,logAtt:logAtt,
     boardPrefs:function(v){if(v!==undefined) save(KB,v);return load(KB);}};
 })();
 </script>
@@ -1272,7 +1284,7 @@ body:not(.mode-board) .board{display:none}
       if(id!==matchId||mode!=='play'||phase!=='question') return;
       window.SSQ.open(nextType(),function(r){
         if(id!==matchId) return;
-        record(stats,r);
+        record(stats,r);if(!TEST) SSLB.logAtt(r);
         shotMode=r.tries===1?'aim':r.tries===2?'time':'fast';
         stats.streak=r.tries===1?stats.streak+1:0;
         preview=stats.streak>=STREAK;
@@ -1791,7 +1803,7 @@ body:not(.mode-board) .board{display:none}
     stopBoard();showWho();
     if(m==='board'){say('Leaderboard');openBoard();return;}
     if(m==='play'){fit();if(SSLB.on()&&!SSLB.player()&&!guest&&!TEST) signIn(function(){newMatch();}); else newMatch();}
-    else{say('Practice: questions only. Nothing is recorded.');pShow();if(!noAuto) practiceNext();}
+    else{say('Practice: questions only. Your answers count toward My progress in Fall Semester Sling Siege.');pShow();if(!noAuto) practiceNext();}
   }
   var pType='any',pStats=newStats();
   function pShow(){
@@ -1801,13 +1813,13 @@ body:not(.mode-board) .board{display:none}
   }
   function practiceNext(){
     if(mode!=='practice') return;
-    window.SSQ.open(pType==='any'?nextType():pType,function(r){record(pStats,r);pShow();$('pNext').focus();});
+    window.SSQ.open(pType==='any'?nextType():pType,function(r){record(pStats,r);SSLB.logAtt(r);pShow();$('pNext').focus();});
   }
   document.querySelectorAll('.card').forEach(function(c){c.addEventListener('click',function(){enterMode(c.dataset.mode);});});
   $('changeMode').addEventListener('click',showMenu);
   $('pNext').addEventListener('click',practiceNext);
   function practiceId(id){
-    var ok=window.SSQ.openId(id,function(r){record(pStats,r);pShow();$('pNext').focus();});
+    var ok=window.SSQ.openId(id,function(r){record(pStats,r);SSLB.logAtt(r);pShow();$('pNext').focus();});
     var want=String(id).toUpperCase().replace(/\s+/g,''),got=ok?(document.querySelector('.q-id')||{}).textContent.replace('ID ',''):'';
     $('pIdMsg').textContent=!ok?'That isn’t a question ID (it looks like FBD-LIFT-48213).'
       :got!==want?'Opened '+got+'. The middle part didn’t match '+want+', so check that the ID was copied exactly.':'';
