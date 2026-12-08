@@ -291,6 +291,7 @@ body:not(.mode-progress) .progress{display:none}
 .q-exit{font-size:.85rem;white-space:nowrap;margin-left:12px}
 .q-id[hidden]+.q-exit{margin-left:auto}
 body.mode-practice #howTo,body.mode-progress #howTo,body.mode-board #howTo{display:none}
+.qcard.pass{width:min(420px,100%);text-align:center}.qcard.pass .row{justify-content:center;display:flex}
 .qcard.how{width:min(620px,100%)} .qcard.how h2{margin:0 0 8px}
 .how-steps{margin:0 0 14px;padding-left:1.3em;display:flex;flex-direction:column;gap:8px;line-height:1.45}
 .how-aim{display:block;margin-top:2px}
@@ -336,8 +337,8 @@ body:not(.mode-board) .board{display:none}
     <p>Final exam review for all six models: CVPM, UAPM, PMPM, BFPM, UbFPM and CnFPM. Every answer counts toward mastering your physics skills. How do you want to play?</p>
     <div class="cards">
       <button class="card" data-mode="play"><b>Play</b><span>Battle the computer’s tank. Before every shot you answer a physics question: right on the first try and you get to aim your release point; right on the second try and you have to time your release; wrong twice and the sling spins faster.</span><small>6 turns each · about 10 minutes · scored</small></button>
-      <button class="card" data-mode="mp"><b>Multiplayer</b><span>2 to 4 tanks in one battle. Answer a question to earn each shot, then hit the other tanks: high arcs and knockouts score more. Play on one device taking turns, or each on your own device with a room code.</span><small>1 to 6 rounds · about 10 to 45 minutes</small></button>
-      <button class="card" data-mode="practice"><b>Practice</b><span>Just the questions, one after another: which way ΣF, a and v point, picking the right FBD or VAD, v–t graphs, and solving with ΣF = ma. Pick a type to work on.</span><small>No battle · counts toward your progress</small></button>
+      <button class="card" data-mode="mp"><b>Multiplayer</b><span>2 to 4 tanks in one battle. Answer a question to earn each shot, then hit the other tanks: high arcs and knockouts score more. Play on one device taking turns, or each on your own device with a room code.</span><small>1 to 6 rounds · about 5 to 45 minutes</small></button>
+      <button class="card" data-mode="practice"><b>Practice</b><span>Just the questions, one after another, from all six models: motion maps, graphs and equations, launch problems, FBDs and VADs, which way ΣF, a and v point, and solving with ΣF = ma. Pick a model or a skill to work on.</span><small>No battle · counts toward your progress</small></button>
       <button class="card" data-mode="progress"><b>My progress</b><span>Your physics skills: which ones you’ve mastered and what to work on next. A skill is mastered when you get it right on the first try on 2 different days.</span><small>Saved on this device</small></button>
       <button class="card" data-mode="board" id="boardCard" hidden><b>Leaderboard</b><span>Each class’s skills mastered and best scores, and the class goal, big enough to project. Needs the class code, or your teacher code for all classes.</span><small>Updates every 30 seconds</small></button>
     </div>
@@ -372,6 +373,10 @@ body:not(.mode-board) .board{display:none}
     </ul>
   </div>
   <div class="row"><button class="btn big" id="howOk">Got it</button></div>
+</div></div>
+<div class="qwrap" id="passwrap" hidden><div class="qcard pass" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+  <h2 id="passTitle"></h2><p id="passMsg"></p>
+  <div class="row"><button class="btn big" id="passOk"></button></div>
 </div></div>
 <div class="qwrap" id="endwrap" hidden><div class="qcard end" id="endcard" role="dialog" aria-modal="true" aria-label="Match over"></div></div>
 
@@ -1860,7 +1865,7 @@ body:not(.mode-board) .board{display:none}
   function shotQ(seed){
     var v=Math.floor(seed/1000)/10,th=seed%1000,what=pick(['time','range','height']),r=angledSteps(v,th,what,'('+num(v)+' m/s)');
     return {sc:null,model:'P',title:'Bonus: your shot',kind:'num',
-      left:'<p>Your last shot: the cow left the sling at <b>'+num(v)+' m/s</b>, <b>'+th+'°</b> above the horizontal.</p><p>Pretend the field is flat, so the cow comes back down to the height it was launched from, and ignore air resistance and wind (and the cow’s complaints).</p>'+
+      left:'<p>Your last shot launched between 10° and 80° above the horizontal: the cow left the sling at <b>'+num(v)+' m/s</b>, <b>'+th+'°</b> above the horizontal.</p><p>Pretend the field is flat, so the cow comes back down to the height it was launched from, and ignore air resistance and wind (and the cow’s complaints).</p>'+
         launchSk({kind:'a',v:v,th:th,h:0,vx:v*Math.cos(th*D2),vy:v*Math.sin(th*D2),tf:2*v*Math.sin(th*D2)/g,R:v*v*Math.sin(2*th*D2)/g,H:Math.pow(v*Math.sin(th*D2),2)/(2*g)}),
       prompt:{time:'How long is your cow in the air?',range:'How far (horizontally) does your cow travel?',height:'How high above the launch point does your cow go?'}[what],
       val:r.val,unit:r.unit,steps:r.steps,diag:r.diag,tex:r.tex,hint:'Split the launch velocity into horizontal and vertical parts. The vertical part decides the time; the horizontal part is constant.'};
@@ -2453,7 +2458,7 @@ body:not(.mode-board) .board{display:none}
       String(p.att||'').split(',').filter(Boolean).forEach(function(x){var f=x.split('~');al.push({t:Date.now(),cls:cls,sid:stf.id,name:stf.name,id:f[0],skill:f[1],model:f[2]==='1',tries:+f[3],tag:f[4]||''});});
       save('ss.mock.atts',al);
       if(p.action==='logf') return {ok:true};
-      var scf=parseInt(p.score,10);if(!(scf>=0&&scf<=74)) return {ok:false,error:'That score is not possible.'};
+      var scf=parseInt(p.score,10);if(!(scf>=0&&scf<=148)) return {ok:false,error:'That score is not possible.'};
       var rf=load('ss.mock.scoresf')||[];rf.push({t:Date.now(),cls:cls,sid:stf.id,name:stf.name,score:scf});save('ss.mock.scoresf',rf);
       var bf=mBoardF(cls),mef=bf.list.filter(function(r){return r.id===stf.id;})[0];
       return {ok:true,cls:cls,name:stf.name,best:mef.score,mastered:mef.mastered,rank:mef.rank,of:bf.list.length,board:mStripF(bf.list,stf.id),goal:bf.goal,total:bf.total,skills:window.SSQ.skills.length};
@@ -2544,7 +2549,7 @@ body:not(.mode-board) .board{display:none}
   var MP_ROUNDS=[1,2,3,4,5,6],SOLO_TURNS=6,MP_MIN_TURN=1.9;   // MP_MIN_TURN: about how many minutes one turn takes (question, aim, flight)
   function roundsOK(v){v=+v;return MP_ROUNDS.indexOf(v)>=0?v:0;}
   function roundsFor(n){return n<=2?6:n===3?4:3;}   // the default: about 25 minutes
-  function mpMinutes(n,r){return Math.round(n*r*MP_MIN_TURN/5)*5||5;}
+  function mpMinutes(n,r){var m=n*r*MP_MIN_TURN;return m<20?Math.max(2,Math.round(m)):Math.round(m/5)*5;}   // whole minutes when short, so 2 and 3 rounds differ
   var MP_R=roundsOK((location.search.match(/[?&]rounds=(\d)/)||[])[1])||roundsFor(MP_N);
   var MP_PADS={2:[10,90],3:[10,50,90],4:[10,37,63,90]},MP_COL=['#2f62e0','#d9472b','#22955d','#8e4cc9'],MP_NAMES=['Blue','Red','Green','Purple'];
   /* A hit on another tank (Richard, 12/4): points = accuracy × (1 + H / HIGH), to one decimal. Accuracy is 10 on the
@@ -2928,8 +2933,7 @@ body:not(.mode-board) .board{display:none}
     },600);
   }
   function fire(){
-    if(over){newMatch();return;}
-    if(mode!=='play') return;
+    if(over||mode!=='play') return;
     if(!human(shooter)||phase!=='aim') return;
     var ft=shooterTank();phase='armed';armAt=shotMode==='aim'?marker:ft.phi;startRamp(ft,armAt);
     if(mp&&shotMode==='aim') ft.marker=marker;
@@ -2940,7 +2944,7 @@ body:not(.mode-board) .board{display:none}
     preview=false;
     var p=stonePos(t),u=stoneVel(t,v),owner=tanks.indexOf(t);
     proj={x:p.x,y:p.y,vx:u.x,vy:u.y,t:0,owner:owner,trail:[[p.x,p.y]],v:v,ang:Math.atan2(u.y,u.x*t.dir)/DEG,pv:pivot(t),phi0:t.phi,x0:p.x,y0:p.y,ux:u.x,uy:u.y};
-    ramp=null;t.shots++;phase='flight';
+    ramp=null;t.shots++;phase='flight';if(mp) t.vSet=v;   // hot-seat: this tank's speed comes back on its next turn
     // in a room, my shot goes to everyone: where my tank is, which way it faces, the release angle and the speed
     if(mp&&mp.room&&owner===mp.me&&!mpApplying&&mp.myQ){record(t.stats,mp.myQ);t.stats.score=r1p(t.stats.score);}
     if(mp&&mp.room&&owner===mp.me&&!mpApplying) MPNET.post(mp.room,rdEv({i:mp.ti,k:'shot',slot:owner,x:t.x,dir:t.dir,phi:t.phi,v:v,q:mp.myQ}),function(r){if(!r.ok) say('This shot did not reach the room (the turn had already been skipped).');});
@@ -3058,7 +3062,7 @@ body:not(.mode-board) .board{display:none}
     function go(){if(gone) return;gone=true;bonusSkip=null;window.SSQ.setExit({label:'Leave match',fn:leaveToMenu});next();}
     bonusSkip={id:id,fn:function(){if(id!==matchId||gone) return;stats.bonus={tries:0,f:1,pts:0,skipped:true};window.SSQ.close();sync();go();}};
     window.SSQ.setExit({label:'Skip the bonus',fn:leaveToMenu});
-    say('Bonus question about your own last shot: right on the first try doubles your score!');
+    say('Bonus question about your own last shot launched 10°–80°: right on the first try doubles your score!');
     window.SSQ.open('shot.P',function(r){
       if(id!==matchId) return;
       var f=BONUS[r.tries]||1;
@@ -3145,6 +3149,7 @@ body:not(.mode-board) .board{display:none}
     } else t.shield=false;
     mp.ti++;mp.myQ=null;mp.pauseAt=null;
     stats=t.stats;phase='question';ramp=null;t.phi=-90*DEG;t.fuel=FUEL;driveDir=0;preview=false;
+    if(!mp.room){vSet=t.vSet||18;$('spd').value=vSet;}   // hot-seat: each tank keeps its own sling speed (review 12/7: it carried over)
     // the red R: where this tank had it last turn, or else low on the side it throws toward (-45° facing right,
     // mirrored to -135° facing left), where the cow is moving up and forward; a tank spinning clockwise would
     // otherwise start with the R where its cow moves down into its own tank
@@ -3163,7 +3168,22 @@ body:not(.mode-board) .board{display:none}
     if(mp.room) say('Your turn, '+t.name+' (round '+turnNo+' of '+TURNS+'): answer the question to earn your shot.'+(back?' You are back, with a shield.':'')+wtxt);
     if(TEST){shotMode=testFire==='preview'?'aim':testFire;preview=testFire==='preview';phase='aim';
       say('Test mode: '+t.name+'’s shot, round '+turnNo+' of '+TURNS+'.'+(back?' Back with a shield.':'')+wtxt);sync();return;}
-    setTimeout(function(){
+    /* Hot-seat (review 12/7): the next question used to open, clock running, as soon as the shot landed. Now a
+       "pass the laptop" card waits for that player (phase 'pass': the clock is held at 3:00), then the question. */
+    if(!mp.room){
+      phase='pass';sync();
+      setTimeout(function(){
+        if(id!==turnId||mode!=='play'||phase!=='pass') return;
+        $('passTitle').textContent=t.name+'’s turn';$('passTitle').style.color=t.color;
+        $('passMsg').textContent='Pass the laptop to '+t.name+'. The '+Math.round(TURN_SEC/60)+'-minute clock starts when '+t.name+' is ready.';
+        $('passOk').textContent='I’m '+t.name+': ready';
+        $('passwrap').hidden=false;$('passOk').focus();
+        $('passOk').onclick=function(){$('passwrap').hidden=true;if(id!==turnId||phase!=='pass') return;phase='question';mp.deadline=Date.now()+TURN_SEC*1000;sync();ask(0);};
+      },500);
+      return;
+    }
+    ask(500);
+    function ask(ms){setTimeout(function(){
       if(id!==turnId||mode!=='play'||phase!=='question') return;
       // credited the moment it's answered, so a time-up while reading the solution still counts the question
       window.SSQ.onAnswer=function(r){
@@ -3186,7 +3206,7 @@ body:not(.mode-board) .board{display:none}
           :r.tries===2?'right on the second try, so time your release.':'wrong twice: fast timing.')+' ⇄ Face turns your tank around.');
         sync();
       });
-    },500);
+    },ms);}
   }
   function mpTimeUp(remote){
     var t=tanks[shooter];turnId++;window.SSQ.onAnswer=null;if(!mp.pauseAt) $('qwrap').hidden=true;mp.pauseAt=null;driveDir=0;
@@ -3477,7 +3497,7 @@ body:not(.mode-board) .board{display:none}
         while(j<order.length&&!bonusShot(tanks[order[j]])) j++;
         if(j>=order.length){mpStandings();say(over);sync();mpShowEnd();return;}
         var i=order[j],t=tanks[i];
-        say('Bonus question for '+t.name+', about '+t.name+'’s last shot: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
+        say('Bonus question for '+t.name+', about '+t.name+'’s last shot launched 10°–80°: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
         window.SSQ.open('shot.P',function(r){if(!mp||id!==matchId) return;mpBonusApply(i,r);sync();next(j+1);},bonusSeed(bonusShot(t)));
       })(0);
       return;
@@ -3486,7 +3506,7 @@ body:not(.mode-board) .board{display:none}
     var room=mp.room,me=mp.me,s=bonusShot(tanks[me]);
     mp.endStop=MPNET.watch(room,mpEndRoom);mpEndRoom(MPNET.get(room));
     if(!s){if(rdPts()>0) mpPostBonus(room,me,null,0);mpShowEnd();return;}
-    say('Your bonus question, about your last shot: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
+    say('Your bonus question, about your last shot launched 10°–80°: +'+MP_BONUS[1]+' for right on the first try, +'+MP_BONUS[2]+' on the second.');
     window.SSQ.open('shot.P',function(r){
       if(!mp||id!==matchId) return;
       mp.myBonus={model:r.model,tries:r.tries,type:r.type,id:r.id};logAtt(r,'room');mpPostBonus(room,me,mp.myBonus,0);mpShowEnd();
@@ -3553,6 +3573,7 @@ body:not(.mode-board) .board{display:none}
     }
     if(!mp&&cp.goal!==undefined){var s2=Math.sign(cp.goal-cp.x),st=DRIVE_V*dt;if(Math.abs(cp.goal-cp.x)<=st){cp.x=cp.goal;delete cp.goal;}else cp.x+=s2*st;}
     tanks.forEach(settle);
+    if(mp&&phase==='pass') mp.deadline=Date.now()+TURN_SEC*1000;   // hot-seat: the clock waits for the next player
     if(mp&&!over&&(phase==='question'||phase==='aim')&&mpLeft()<0) mpTimeUp();
     mpClock();
     if(mp&&mp.room&&!over&&phase==='wait'&&Date.now()>mp.deadline+MP_GRACE&&mp.skipSent!==mp.ti){mp.skipSent=mp.ti;MPNET.post(mp.room,{i:mp.ti,k:'skip',slot:shooter,late:true});}
@@ -3862,7 +3883,7 @@ body:not(.mode-board) .board{display:none}
     if(mp){   // round, whose turn, the time left, and everyone's points
       var t=tanks[shooter],left=Math.max(0,Math.ceil(mpLeft()/1000)),extra=phase==='wait'&&mpLeft()<0;
       text('Round '+Math.min(turnNo,TURNS)+' of '+TURNS,x,y,16,col.ink,'right',true);
-      if(!over) text((mp.room&&shooter===mp.me?'Your':t.name+'’s')+(phase==='question'||phase==='wait'?' turn':' shot')+(extra?' · finishing up':(phase==='question'||phase==='aim'||phase==='wait')?' · '+Math.floor(left/60)+':'+('0'+left%60).slice(-2):''),x,y+22,14,t.color,'right',true);
+      if(!over) text((mp.room&&shooter===mp.me?'Your':t.name+'’s')+(phase==='question'||phase==='wait'||phase==='pass'?' turn':' shot')+(extra?' · finishing up':(phase==='question'||phase==='aim'||phase==='wait')?' · '+Math.floor(left/60)+':'+('0'+left%60).slice(-2):''),x,y+22,14,t.color,'right',true);
       mpRank().forEach(function(q,j){text(q.t.name+' '+q.t.stats.score+(q.t.out?' (out)':q.t.shield?' (shield)':''),x,y+46+j*20,14,q.t.color,'right',true,col.floor);});
       if(mp.wind) text(wind?'Wind: a = '+Math.abs(wind).toFixed(1)+' m/s/s '+(wind>0?'→':'←'):'Wind: calm',x,y+50+tanks.length*20,14,col.acc,'right',true,col.floor);
       return;
@@ -3877,7 +3898,7 @@ body:not(.mode-board) .board{display:none}
   function drawOver(){
     ctx.save();rrect(W/2-190,H/2-70,380,120,14);ctx.fillStyle=col.panel;ctx.globalAlpha=0.96;ctx.fill();ctx.globalAlpha=1;
     ctx.strokeStyle=col.accent;ctx.lineWidth=2;ctx.stroke();ctx.restore();
-    text(over,W/2,H/2-30,30,col.ink,'center',true,col.panel);
+    text(mp&&mpBonusPending().length?'Bonus questions…':over,W/2,H/2-30,30,col.ink,'center',true,col.panel);   // review 12/7: no winner before the bonuses
     text(mp?mpRank().map(function(q){return q.t.name+' '+q.t.stats.score;}).join('  ·  '):'You '+tanks[0].hp+' ♥  ·  Computer '+tanks[1].hp+' ♥',W/2,H/2+10,16,col.muted,'center',false,col.panel);
   }
 
@@ -3894,12 +3915,14 @@ body:not(.mode-board) .board{display:none}
     $('vOut').textContent=vSet.toFixed(1)+' m/s';
     $('perOut').textContent='1 turn: '+(2*Math.PI*R/vSet).toFixed(2)+' s';
     $('lastOut').textContent=last;$('lastUsed').textContent=lastUsed;$('lastOut').parentNode.title=lastUsed?last+' '+lastUsed:last;
-    $('fire').textContent=over?'Play again':shotMode==='aim'?'Fire':'Release!';
-    $('fire').disabled=!over&&!mine;
+    // review 12/7: "Play again" / "Release!" stayed on the button while waiting and during the bonus (and in a room
+    // Play again restarted the match on one device only); the end card has Rematch / Play again instead
+    $('fire').textContent=mine&&shotMode!=='aim'?'Release!':'Fire';
+    $('fire').disabled=over||!mine;
     var sst=mp&&mp.room&&tanks&&tanks[mp.me]?tanks[mp.me].stats:stats,who=mp?(mp.room?'your score':tanks[shooter].name+'’s score'):'score';   // in a room it showed the shooter's score
     $('scoreOut').textContent=sst?sst.score:0;
     $('scoreSub').textContent=sst&&sst.n?who+' · '+sst.first+' of '+sst.n+' right first try':who;
-    $('hint').textContent=over?'':human(shooter)&&phase==='question'?(mp?tanks[shooter].name+': answer the question to earn your shot.':'Answer the question to earn your shot.'):!mine?'Wait for your turn.'
+    $('hint').textContent=over?'':phase==='pass'?'Pass the laptop to '+tanks[shooter].name+'.':human(shooter)&&phase==='question'?(mp?tanks[shooter].name+': answer the question to earn your shot.':'Answer the question to earn your shot.'):!mine?'Wait for your turn.'
       :shotMode==='aim'?'Drag the red R on the sling cam to where the cow should be let go.'
       :shotMode==='time'?'Press Release (or Space) at the moment you want to let go.'
       :'Fast timing: the sling cam is only 4× slow motion. Let go at the right moment!';
@@ -3949,7 +3972,7 @@ body:not(.mode-board) .board{display:none}
     try{history.replaceState(null,'',location.pathname+q);}catch(e){}
   }   // not allowed from file:/data: previews
   function showMenu(){
-    mode=null;matchId++;MPQ=null;window.SSQ.setExit(null);$('qwrap').hidden=true;$('howwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
+    mode=null;matchId++;MPQ=null;window.SSQ.setExit(null);$('qwrap').hidden=true;$('howwrap').hidden=true;$('passwrap').hidden=true;$('endwrap').hidden=true;$('rdDock').hidden=true;$('mpClock').hidden=true;$('signwrap').hidden=true;stopBoard();
     document.body.classList.remove('mode-practice');document.body.classList.remove('mode-board');document.body.classList.remove('mode-progress');practiceQueue=[];
     $('menu').hidden=false;setUrl('');
     var c=document.querySelector('.card');if(c) c.focus();
