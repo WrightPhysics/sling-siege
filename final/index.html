@@ -2120,6 +2120,11 @@ body:not(.mode-board) .board{display:none}
     ['gravitational force','planet’s pull on an object, towards the center of the planet'],
     ['mass','intrinsic property of the object (its inertia), in kg'],
     ['inertia','an object’s resistance to changes in motion'],
+    ['mass','the same on Earth, on the Moon or in space, measured in kg'],
+    ['weight','the gravitational force on an object, measured in N'],
+    ['weight','changes from planet to planet, because '+I('g')+' changes'],
+    ['mass','measured using a balance'],
+    ['weight','measured using a scale'],
     ['free body diagram','the system as a dot, with an arrow from the dot for each force on it'],
     ['vector addition diagram','the forces drawn head to tail to find the sum of all the forces'],
     ['motion map','dots at equal time intervals, each with its velocity vector'],
@@ -2131,7 +2136,7 @@ body:not(.mode-board) .board{display:none}
     ['average velocity','the total displacement divided by the total time it took'],
     ['coefficient of friction (μ)','ratio of friction force to normal force, a property of the two shearing surfaces']];
   // terms close enough that one would also be a right answer for the other's definition: never offered against each other
-  var NEAR={'velocity':['instantaneous velocity'],'instantaneous velocity':['velocity']};
+  var NEAR={'velocity':['instantaneous velocity'],'instantaneous velocity':['velocity'],'weight':['gravitational force'],'gravitational force':['weight'],'mass':['inertia'],'inertia':['mass']};
   var MODEL_WORDS=[['CVPM','constant velocity'],['UAPM','constant acceleration in a straight line'],['PMPM','launched, then only gravity acts'],
     ['BFPM','forces balanced: velocity constant'],['UbFPM','forces unbalanced: speed changing in a straight line'],['CnFPM','speed constant while the direction keeps turning: a circle']];
   function voc(){
@@ -2148,7 +2153,7 @@ body:not(.mode-board) .board{display:none}
   }
 
   /* ---------- 2. Units and symbols ---------- */
-  var UNITS=[['position','m'],['displacement','m'],['time','s'],['velocity','m/s'],['acceleration',MPSS],['the acceleration of a falling object ('+I('a')+'<sub>g</sub>)',MPSS],['force','N'],['mass','kg'],
+  var UNITS=[['position','m'],['displacement','m'],['time','s'],['velocity','m/s'],['acceleration',MPSS],['the acceleration of a falling object ('+I('a')+'<sub>g</sub>)',MPSS],['force','N'],['mass','kg'],['weight','N'],
     ['gravitational field strength ('+I('g')+')','N/kg'],['coefficient of friction (μ)','N/N'],['the slope of a velocity–time graph',MPSS],
     ['the slope of a position–time graph','m/s'],['the area under a velocity–time graph','m']];
   var UNIT_POOL=['m','s','m/s',MPSS,'N','kg','N/kg','N/N'];
@@ -2178,8 +2183,15 @@ body:not(.mode-board) .board{display:none}
       var gnote=u[1]==='N/kg'?' ('+MPSS+' is for an acceleration, like '+I('a')+'<sub>g</sub>.)':u[1]===MPSS?' (N/kg is for the gravitational field strength '+I('g')+'.)':'';
       return mcq('What is the unit of <b>'+u[0]+'</b>?',u[1],shuffle(UNIT_POOL),u[0].charAt(0).toUpperCase()+u[0].slice(1)+' is measured in '+u[1]+'.'+gnote);
     }
-    if(r<0.55){
+    if(r<0.6){
       return pick([
+        function(){var m=pick([40,50,60,70,80]);return mcq('A student has a mass of '+m+' kg. Their weight on Earth is…',(m*10)+' N',[m+' kg',m+' N',(m*10)+' kg',(m/10)+' N'],
+          'Weight is a force: '+F('g')+' = '+I('mg')+' = ('+m+' kg)(10 N/kg) = '+(m*10)+' N. Mass is in kg; weight is in N.');},
+        function(){var w=R()<0.5;return mcq('Which tool measures an object’s <b>'+(w?'weight':'mass')+'</b>?',w?'a scale':'a balance',[w?'a balance':'a scale','a meter stick','a stopwatch','a protractor'],
+          'Mass is measured using a balance (in kg). Weight, the gravitational force, is measured using a scale (in N).');},
+        function(){return mcq('An astronaut flies from Earth to the Moon. What happens to their mass and their weight?','mass stays the same, weight decreases',
+          ['both decrease','mass decreases, weight stays the same','both stay the same','both increase'],
+          'Mass is a property of the object, the same everywhere. Weight, '+F('g')+' = '+I('mg')+', depends on '+I('g')+', which is smaller on the Moon.');},
         function(){return mcq('1 N is the same as…','1 kg·'+MPSS,['1 kg·m/s','1 kg/s','1 N/kg','1 m/s'],'Σ'+I('F')+' = '+I('ma')+', so a newton is a kilogram times a '+MPSS+'.');},
         function(){return mcq('Near Earth '+I('g')+' = 10 N/kg. An object with only gravity acting on it has an acceleration '+I('a')+'<sub>g</sub> of…','10 '+MPSS+' down',['10 N/kg down','10 m/s down','10 N down','0'],I('g')+' is the gravitational field strength, in N/kg. The acceleration it causes is '+I('a')+'<sub>g</sub> = '+F('g')+'/'+I('m')+' = '+I('g')+' = 10 '+MPSS+' down, in '+MPSS+'.');}])();
     }
@@ -2276,6 +2288,8 @@ body:not(.mode-board) .board{display:none}
     ['The acceleration and the velocity point opposite ways. The object is…','slowing down',['speeding up','at rest','moving at a constant velocity','moving in a circle']],
     ['The forces on an object balance (Σ'+I('F')+' = 0). Its velocity is…','constant (or zero)',['increasing','decreasing','changing direction']],
     ['Σ'+I('F')+' always points toward a center, at right angles to the velocity. The object…','moves in a circle at a constant speed',['speeds up in a straight line','slows down in a straight line','moves at a constant velocity','is at rest']],
+    ['You take a balance and a scale to the Moon and measure the same rock with each. Compared with Earth, the one that reads less is…','the scale',['the balance','both of them','neither of them']],
+    ['A rock has a mass of 5 kg on Earth. On the Moon its mass is…','5 kg',['less than 5 kg','more than 5 kg','0 kg','5 N']],
     ['A projectile’s horizontal motion is modeled by…','CVPM',['UAPM','UbFPM','CnFPM']],
     ['A projectile’s vertical motion is modeled by…','UAPM',['CVPM','BFPM','CnFPM']],
     ['Σ'+I('F')+' points the same way as the acceleration. This is true…','always',['only when speeding up','only when at rest','never']]];
